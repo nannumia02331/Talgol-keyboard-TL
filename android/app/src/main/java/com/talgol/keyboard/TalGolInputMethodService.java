@@ -16,8 +16,10 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethod;
@@ -71,6 +73,7 @@ public class TalGolInputMethodService extends InputMethodService {
         if (resetOverlayState && (overlayPanelActive || dockedOverlayExtraPx > 0)) {
             overlayPanelActive = false;
             dockedOverlayExtraPx = 0;
+            setWatchOutsideTouch(false);
             overlayKbRect.setEmpty();
             overlayPanelRect.setEmpty();
             prevOverlayKbRect.setEmpty();
@@ -123,9 +126,38 @@ public class TalGolInputMethodService extends InputMethodService {
         });
     }
 
+    private boolean outsideTouchWatcherAttached = false;
+
     private void ensureTransparentImeWindow() {
         if (getWindow() != null && getWindow().getWindow() != null) {
             getWindow().getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void setWatchOutsideTouch(boolean watch) {
+        if (getWindow() == null || getWindow().getWindow() == null) return;
+        android.view.Window win = getWindow().getWindow();
+        if (watch) {
+            win.addFlags(WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
+            if (!outsideTouchWatcherAttached) {
+                outsideTouchWatcherAttached = true;
+                win.getDecorView().setOnTouchListener((v, event) -> {
+                    if (event != null && event.getAction() == MotionEvent.ACTION_OUTSIDE && imeWebView != null) {
+                        mainHandler.post(() -> {
+                            if (imeWebView != null) {
+                                imeWebView.evaluateJavascript(
+                                        "window.__talgolOutsideTouch && window.__talgolOutsideTouch();",
+                                        null
+                                );
+                            }
+                        });
+                    }
+                    return false;
+                });
+            }
+        } else {
+            win.clearFlags(WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
         }
     }
 
@@ -456,6 +488,7 @@ public class TalGolInputMethodService extends InputMethodService {
         if (overlayPanelActive || dockedOverlayExtraPx > 0) {
             overlayPanelActive = false;
             dockedOverlayExtraPx = 0;
+            setWatchOutsideTouch(false);
             overlayKbRect.setEmpty();
             overlayPanelRect.setEmpty();
             prevOverlayKbRect.setEmpty();
@@ -1248,6 +1281,7 @@ public class TalGolInputMethodService extends InputMethodService {
                 }
                 if (dockedOverlayExtraPx == nextExtra) return;
                 dockedOverlayExtraPx = nextExtra;
+                setWatchOutsideTouch(dockedOverlayExtraPx > 0);
                 if (!floatingActive && !overlayPanelActive) {
                     ensureTransparentImeWindow();
                     int defaultDockedHeight = Math.round(350 * density);

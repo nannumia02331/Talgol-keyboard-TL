@@ -280,6 +280,12 @@ export const DEFAULT_VOICE_PROVIDERS: AiProviderChainItem[] = [
   },
 ];
 
+export const FREE_CHAT_PROVIDER_IDS: readonly AiChatProviderId[] = [
+  'gemini',
+  'groq',
+  'openrouter',
+];
+
 export const DEFAULT_AI_VOICE_HUB_CONFIG: ResolvedAiVoiceHubConfig = {
   voiceEngine: 'google_system',
   smartFormatting: false,
@@ -288,10 +294,21 @@ export const DEFAULT_AI_VOICE_HUB_CONFIG: ResolvedAiVoiceHubConfig = {
   actionTone: 'natural',
   defaultChatProvider: 'gemini',
   defaultChatModel: DEFAULT_FREE_GEMINI_MODEL,
-  enabledChatProviders: ['gemini', 'groq', 'openrouter', 'chatgpt', 'deepseek'],
+  enabledChatProviders: [...FREE_CHAT_PROVIDER_IDS],
   actionProviders: DEFAULT_ACTION_PROVIDERS,
   voiceProviders: DEFAULT_VOICE_PROVIDERS,
 };
+
+export function getFreeOnlyHubPatch(
+  current: ResolvedAiVoiceHubConfig
+): Pick<AiVoiceHubConfig, 'enabledChatProviders' | 'defaultChatProvider' | 'defaultChatModel'> {
+  const isCurrentFree = FREE_CHAT_PROVIDER_IDS.includes(current.defaultChatProvider);
+  return {
+    enabledChatProviders: [...FREE_CHAT_PROVIDER_IDS],
+    defaultChatProvider: isCurrentFree ? current.defaultChatProvider : 'gemini',
+    defaultChatModel: isCurrentFree ? current.defaultChatModel : DEFAULT_FREE_GEMINI_MODEL,
+  };
+}
 
 const VALID_CHAT_PROVIDER_IDS: ReadonlySet<AiChatProviderId> = new Set([
   'gemini',

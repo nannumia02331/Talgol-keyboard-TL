@@ -22,6 +22,8 @@ import {
   getVoiceEngineMeta,
   mergeAiVoiceHubConfig,
   reorderProviderChain,
+  FREE_CHAT_PROVIDER_IDS,
+  getFreeOnlyHubPatch,
   VOICE_ENGINE_OPTIONS,
   VoiceEngineId,
 } from '../../utils/aiVoiceHub';
@@ -168,18 +170,42 @@ export const AiVoiceHubPanel: React.FC<AiVoiceHubPanelProps> = ({
         <div className="space-y-6 pt-1">
           {/* Section 0: AI চ্যাট ও টুলস প্রোভাইডার (Free-tier Gemini + optional server vendors) */}
           <section data-testid="hub-ai-providers-section" className="space-y-3">
-            <div className="flex items-center gap-3.5 px-1">
-              <div className="w-11 h-11 rounded-[15px] bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(79,70,229,0.28)]">
-                <MessageSquareText className="w-5 h-5" />
+            <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
+              <div className="flex items-center gap-3.5 min-w-0 flex-1 basis-[220px]">
+                <div className="w-11 h-11 rounded-[15px] bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(79,70,229,0.28)]">
+                  <MessageSquareText className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-[16px] font-bold text-slate-900 leading-tight">
+                    AI চ্যাট, টুলস ও রিপ্লাই ইঞ্জিন
+                  </h3>
+                  <p className="text-[12.5px] text-slate-500 mt-0.5 leading-snug">
+                    কিবোর্ডের Tools, Replys ও Chat এর ডিফল্ট ফ্রি AI নির্বাচন করুন
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <h3 className="text-[16px] font-bold text-slate-900 leading-tight">
-                  AI চ্যাট, টুলস ও রিপ্লাই ইঞ্জিন
-                </h3>
-                <p className="text-[12.5px] text-slate-500 mt-0.5 leading-snug">
-                  কিবোর্ডের Tools, Replys ও Chat এর ডিফল্ট ফ্রি AI নির্বাচন করুন
-                </p>
-              </div>
+              {(() => {
+                const hasPaidEnabled = hubCfg.enabledChatProviders.some(
+                  (id) => !FREE_CHAT_PROVIDER_IDS.includes(id)
+                );
+                const isDefaultPaid = !FREE_CHAT_PROVIDER_IDS.includes(hubCfg.defaultChatProvider);
+                const needsFreeSwitch = hasPaidEnabled || isDefaultPaid;
+                return (
+                  <button
+                    type="button"
+                    data-testid="hub-free-only-btn"
+                    disabled={!needsFreeSwitch}
+                    onClick={() => updateHub(getFreeOnlyHubPatch(hubCfg))}
+                    className={`shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors whitespace-nowrap ${
+                      needsFreeSwitch
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                    }`}
+                  >
+                    {needsFreeSwitch ? 'শুধু ফ্রি চালু করুন' : 'শুধু ফ্রি চালু'}
+                  </button>
+                );
+              })()}
             </div>
 
             <div className="bg-white rounded-[28px] shadow-[0_8px_24px_rgba(15,23,42,0.05)] border border-white/90 overflow-hidden divide-y divide-slate-100">
@@ -204,9 +230,13 @@ export const AiVoiceHubPanel: React.FC<AiVoiceHubPanelProps> = ({
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[14.5px] font-bold text-slate-900">{p.name}</span>
-                        {p.freeTier && (
+                        {p.freeTier ? (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
                             Free
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                            বিলিং প্রয়োজন
                           </span>
                         )}
                         {serverStatus && (

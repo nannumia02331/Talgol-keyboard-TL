@@ -45,39 +45,39 @@ const PROVIDER_DISPLAY_META: Record<
   { dropdownLabel: string; envVarName: string; portalName: string; portalSteps: string }
 > = {
   gemini: {
-    dropdownLabel: 'Google Gemini',
+    dropdownLabel: 'Google Gemini (ফ্রি)',
     envVarName: 'GEMINI_API_KEY',
     portalName: 'Google AI Studio',
     portalSteps:
       'Google AI Studio থেকে ফ্রি API Key তৈরি করে আপনার সার্ভারের Secrets / Environment Variables-এ GEMINI_API_KEY নামে সেভ করুন।',
   },
   groq: {
-    dropdownLabel: 'Groq Cloud',
+    dropdownLabel: 'Groq Cloud (ফ্রি)',
     envVarName: 'GROQ_API_KEY',
     portalName: 'Groq Console',
     portalSteps:
       'Groq Console থেকে ফ্রি API Key নিয়ে আপনার সার্ভারের Secrets / Environment Variables-এ GROQ_API_KEY নামে সেভ করুন।',
   },
   openrouter: {
-    dropdownLabel: 'OpenRouter',
+    dropdownLabel: 'OpenRouter (ফ্রি)',
     envVarName: 'OPENROUTER_API_KEY',
     portalName: 'OpenRouter.ai',
     portalSteps:
       'OpenRouter.ai থেকে API Key তৈরি করে আপনার সার্ভারের Secrets / Environment Variables-এ OPENROUTER_API_KEY নামে সেভ করুন। এখানে ফ্রি ও পেইড উভয় মডেলই পাওয়া যায়।',
   },
   chatgpt: {
-    dropdownLabel: 'OpenAI (ChatGPT)',
+    dropdownLabel: 'OpenAI (ChatGPT) · বিলিং প্রয়োজন',
     envVarName: 'OPENAI_API_KEY',
     portalName: 'OpenAI Platform',
     portalSteps:
-      'OpenAI Platform থেকে API Key নিয়ে আপনার সার্ভারের Secrets / Environment Variables-এ OPENAI_API_KEY নামে সেভ করুন।',
+      'OpenAI Platform থেকে API Key নিয়ে আপনার সার্ভারের Secrets / Environment Variables-এ OPENAI_API_KEY নামে সেভ করুন। API ব্যবহারে বিলিং/ক্রেডিট ব্যালেন্স প্রয়োজন।',
   },
   deepseek: {
-    dropdownLabel: 'DeepSeek',
+    dropdownLabel: 'DeepSeek · বিলিং প্রয়োজন',
     envVarName: 'DEEPSEEK_API_KEY',
     portalName: 'DeepSeek Platform',
     portalSteps:
-      'DeepSeek Platform থেকে API Key তৈরি করে আপনার সার্ভারের Secrets / Environment Variables-এ DEEPSEEK_API_KEY নামে সেভ করুন।',
+      'DeepSeek Platform থেকে API Key তৈরি করে আপনার সার্ভারের Secrets / Environment Variables-এ DEEPSEEK_API_KEY নামে সেভ করুন। API ব্যবহারে বিলিং/ক্রেডিট ব্যালেন্স প্রয়োজন।',
   },
 };
 
@@ -552,6 +552,15 @@ export const AiVoiceTab: React.FC<AiVoiceTabProps> = ({ state, onUpdateState }) 
                     নিরাপত্তার জন্য অ্যাপ বা APK-এর ভেতরে সরাসরি API Key পেস্ট/সংরক্ষণ করা হয় না। কী
                     সর্বদা নিরাপদ সার্ভার Environment-এ থাকে।
                   </p>
+                  {!providerMeta.freeTier && (
+                    <p
+                      data-testid="ai-voice-billing-note"
+                      className="text-[11.5px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 leading-snug"
+                    >
+                      এই প্রোভাইডারটি ব্যবহারে ক্রেডিট/বিলিং ব্যালেন্স প্রয়োজন। বিলিং ছাড়া ফ্রি ব্যবহার
+                      করতে Google Gemini, Groq Cloud বা OpenRouter নির্বাচন করুন।
+                    </p>
+                  )}
                 </div>
               </div>
 

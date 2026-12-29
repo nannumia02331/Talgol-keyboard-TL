@@ -4,6 +4,7 @@ import {
   computeAiDialogLayoutMetrics,
   computeBanglishDialogPlacement,
   computeRankBoostDialogCenterY,
+  shouldCloseAiDialogOnOutsideTap,
 } from './dialogPositioning';
 
 describe('dialogPositioning helpers', () => {
@@ -113,5 +114,24 @@ describe('dialogPositioning helpers', () => {
     });
     assert.equal(shortChat.topPadding, 12);
     assert.ok(shortChat.topPadding + shortChat.maxHeight <= 240 - 16);
+  });
+
+  it('closes AI dialog only when tapping outside both the dialog and the keyboard', () => {
+    assert.equal(
+      shouldCloseAiDialogOnOutsideTap({ insideDialog: false, insideKeyboard: false }),
+      true
+    );
+    assert.equal(
+      shouldCloseAiDialogOnOutsideTap({ insideDialog: true, insideKeyboard: false }),
+      false
+    );
+    assert.equal(
+      shouldCloseAiDialogOnOutsideTap({ insideDialog: false, insideKeyboard: true }),
+      false
+    );
+    assert.equal(
+      shouldCloseAiDialogOnOutsideTap({ insideDialog: true, insideKeyboard: true }),
+      false
+    );
   });
 });

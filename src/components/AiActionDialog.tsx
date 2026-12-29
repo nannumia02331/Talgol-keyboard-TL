@@ -156,6 +156,26 @@ export const AiActionDialog: React.FC<AiActionDialogProps> = ({
   const [copied, setCopied] = useState(false);
   const lastSubmittedRef = useRef<string>(initialText.trim());
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const localCardRef = useRef<HTMLDivElement | null>(null);
+
+  const assignCardRef = (el: HTMLDivElement | null) => {
+    localCardRef.current = el;
+    if (typeof cardRef === 'function') cardRef(el);
+    else if (cardRef && 'current' in cardRef) {
+      (cardRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+    }
+  };
+
+  useEffect(() => {
+    if (renderMode !== 'portal' || typeof document === 'undefined') return;
+    const onOutside = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (target && localCardRef.current?.contains(target)) return;
+      onClose();
+    };
+    document.addEventListener('pointerdown', onOutside, true);
+    return () => document.removeEventListener('pointerdown', onOutside, true);
+  }, [renderMode, onClose]);
 
   const isControlled = controlledValue !== undefined;
   const textValue = isControlled ? controlledValue : internalTextValue;
@@ -286,7 +306,7 @@ export const AiActionDialog: React.FC<AiActionDialogProps> = ({
 
   const cardNode = (
     <div
-      ref={cardRef}
+      ref={assignCardRef}
       role="dialog"
       aria-modal="true"
       aria-label={meta.dialogTitle}
@@ -622,6 +642,26 @@ export const AiChatDialog: React.FC<AiChatDialogProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const textInputRef = useRef<HTMLInputElement | null>(null);
+  const localCardRef = useRef<HTMLDivElement | null>(null);
+
+  const assignCardRef = (el: HTMLDivElement | null) => {
+    localCardRef.current = el;
+    if (typeof cardRef === 'function') cardRef(el);
+    else if (cardRef && 'current' in cardRef) {
+      (cardRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+    }
+  };
+
+  useEffect(() => {
+    if (renderMode !== 'portal' || typeof document === 'undefined') return;
+    const onOutside = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (target && localCardRef.current?.contains(target)) return;
+      onClose();
+    };
+    document.addEventListener('pointerdown', onOutside, true);
+    return () => document.removeEventListener('pointerdown', onOutside, true);
+  }, [renderMode, onClose]);
 
   const isControlled = controlledValue !== undefined;
   const inputValue = isControlled ? controlledValue : internalInputValue;
@@ -754,7 +794,7 @@ export const AiChatDialog: React.FC<AiChatDialogProps> = ({
 
   const cardNode = (
     <div
-      ref={cardRef}
+      ref={assignCardRef}
       role="dialog"
       aria-modal="true"
       aria-label="TalGol AI Chat"

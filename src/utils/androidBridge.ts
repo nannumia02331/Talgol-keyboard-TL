@@ -125,6 +125,7 @@ declare global {
     __talgolClipboardUpdated?: (historyJson: string) => void;
     __talgolOpenTab?: (tab: string) => void;
     __talgolInputStarted?: (restarting: boolean) => void;
+    __talgolOutsideTouch?: () => void;
     __talgolSafExportResult?: (payloadJson: string) => void;
     __talgolSafImportResult?: (payloadJson: string) => void;
     __talgolSyncOverlayBounds?: () => void;

@@ -157,3 +157,15 @@ export function computeAiDialogLayoutMetrics(params: {
   };
 }
 
+/**
+ * Returns true only when a pointer/touch interaction occurs outside BOTH
+ * the active AI dialogue box and the keyboard itself.
+ */
+export function shouldCloseAiDialogOnOutsideTap(params: {
+  insideDialog: boolean;
+  insideKeyboard: boolean;
+}): boolean {
+  return !params.insideDialog && !params.insideKeyboard;
+}
+
+

@@ -48,6 +48,7 @@ import {
 import {
   computeAiDialogLayoutMetrics,
   computeBanglishDialogPlacement,
+  shouldCloseAiDialogOnOutsideTap,
 } from '../utils/dialogPositioning';
 import {
   clampRepeatIntervalMs,
@@ -5188,6 +5189,42 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [banglishAddDraft, changingDraft, pendingRankBoost, aiDialogState, resetAiDialogState]);
+
+  useEffect(() => {
+    if (!aiDialogState || typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    const onOutsidePointerDown = (e: PointerEvent) => {
+      if (!aiDialogStateRef.current) return;
+      const target = e.target as Node | null;
+      const targetEl = target instanceof Element ? target : null;
+      const insideDialog = Boolean(
+        (target && aiDialogPanelRef.current?.contains(target)) ||
+          targetEl?.closest('[data-testid="ai-action-dialog"], [data-testid="ai-chat-dialog"]')
+      );
+      const insideKeyboard = Boolean(target && keyboardBoxRef.current?.contains(target));
+      if (shouldCloseAiDialogOnOutsideTap({ insideDialog, insideKeyboard })) {
+        resetAiDialogState();
+      }
+    };
+
+    const prevOutsideTouch = window.__talgolOutsideTouch;
+    window.__talgolOutsideTouch = () => {
+      if (aiDialogStateRef.current) {
+        resetAiDialogState();
+      }
+      prevOutsideTouch?.();
+    };
+
+    document.addEventListener('pointerdown', onOutsidePointerDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onOutsidePointerDown, true);
+      if (prevOutsideTouch) {
+        window.__talgolOutsideTouch = prevOutsideTouch;
+      } else {
+        delete window.__talgolOutsideTouch;
+      }
+    };
+  }, [aiDialogState, resetAiDialogState]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || state.settings.volumeCursorEnabled === false) return;

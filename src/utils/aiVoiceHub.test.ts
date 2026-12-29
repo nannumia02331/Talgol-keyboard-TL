@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   applySmartVoiceFormatting,
   DEFAULT_AI_VOICE_HUB_CONFIG,
+  FREE_CHAT_PROVIDER_IDS,
+  getFreeOnlyHubPatch,
   getProviderChainStatusText,
   mergeAiVoiceHubConfig,
   reorderProviderChain,
@@ -73,4 +75,29 @@ test('mergeAiVoiceHubConfig preserves partial user config with safe defaults', (
   assert.equal(merged.voiceEngine, 'sarvam_ai');
   assert.equal(merged.liveStreaming, true);
   assert.equal(merged.voiceProviders.length, 5);
+});
+
+test('DEFAULT_AI_VOICE_HUB_CONFIG enables only free providers and getFreeOnlyHubPatch resets paid defaults', () => {
+  assert.deepEqual(DEFAULT_AI_VOICE_HUB_CONFIG.enabledChatProviders, ['gemini', 'groq', 'openrouter']);
+  assert.deepEqual(FREE_CHAT_PROVIDER_IDS, ['gemini', 'groq', 'openrouter']);
+
+  const withPaidDefault = mergeAiVoiceHubConfig({
+    defaultChatProvider: 'deepseek',
+    defaultChatModel: 'deepseek-chat',
+    enabledChatProviders: ['gemini', 'groq', 'openrouter', 'chatgpt', 'deepseek'],
+  });
+  const patch = getFreeOnlyHubPatch(withPaidDefault);
+  assert.deepEqual(patch.enabledChatProviders, ['gemini', 'groq', 'openrouter']);
+  assert.equal(patch.defaultChatProvider, 'gemini');
+  assert.equal(patch.defaultChatModel, 'gemini-3.5-flash-lite');
+
+  const withFreeDefault = mergeAiVoiceHubConfig({
+    defaultChatProvider: 'groq',
+    defaultChatModel: 'openai/gpt-oss-120b',
+    enabledChatProviders: ['gemini', 'groq', 'deepseek'],
+  });
+  const keepFreePatch = getFreeOnlyHubPatch(withFreeDefault);
+  assert.deepEqual(keepFreePatch.enabledChatProviders, ['gemini', 'groq', 'openrouter']);
+  assert.equal(keepFreePatch.defaultChatProvider, 'groq');
+  assert.equal(keepFreePatch.defaultChatModel, 'openai/gpt-oss-120b');
 });
