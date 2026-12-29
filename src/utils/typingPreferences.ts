@@ -250,3 +250,13 @@ export function mergeEnhancedSuggestions(params: {
   return out.slice(0, params.maxItems ?? 14);
 }
 
+/**
+ * Returns whether the suggestion chip at the given index should display the
+ * primary highlight style. Highlighting is enabled by default when unset.
+ */
+export function isSuggestionChipHighlighted(
+  index: number,
+  suggestionHighlightEnabled?: boolean
+): boolean {
+  return index === 0 && suggestionHighlightEnabled !== false;
+}

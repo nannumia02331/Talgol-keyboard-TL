@@ -572,6 +572,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               onChange: (v: boolean) => updateSettings({ showSuggestionBar: v }),
             },
             {
+              label: 'Suggestion Highlight',
+              checked: settings.suggestionHighlightEnabled !== false,
+              onChange: (v: boolean) => updateSettings({ suggestionHighlightEnabled: v }),
+            },
+            {
               label: 'Auto-Hide Suggestion Tools While Typing',
               checked: settings.hideToolsWhileTyping,
               onChange: (v: boolean) => updateSettings({ hideToolsWhileTyping: v }),

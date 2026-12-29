@@ -38,20 +38,6 @@ function toBengaliNumber(n: number): string {
   return String(n).replace(/\d/g, (d) => BENGALI_DIGITS[Number(d)] ?? d);
 }
 
-const GlideIconSvg = () => (
-  <svg viewBox="0 0 24 24" className="w-4.5 h-4.5" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M5 17c1.5-5 4-9 6-9s-1.5 8 1.5 8 4.5-6 6-4.5c1 1-.5 4 1 5" />
-  </svg>
-);
-
-const GlideTrailIconSvg = () => (
-  <svg viewBox="0 0 24 24" className="w-4.5 h-4.5" fill="none" stroke="currentColor" strokeWidth="2">
-    <circle cx="9.5" cy="14.5" r="4" opacity="0.55" />
-    <circle cx="12" cy="12" r="4" opacity="0.8" />
-    <circle cx="14.5" cy="9.5" r="4" />
-  </svg>
-);
-
 const EnglishPreviewIconSvg = () => (
   <svg viewBox="0 0 24 24" className="w-4.5 h-4.5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
     <path d="M4.5 16L8.2 6.5 11.9 16" />
@@ -240,7 +226,7 @@ export const ScreenshotStyleSettingsSection: React.FC<ScreenshotStyleSettingsSec
 
   return (
     <div data-testid="screenshot-style-settings-section" className="space-y-4">
-      {/* 1. Glide Typing & Preview Chips */}
+      {/* 1. Preview Chips */}
       <CollapsibleCard
         testId="settings-card-glide-preview"
         cardClass="bg-fuchsia-50/45 border-fuchsia-200"
@@ -249,39 +235,11 @@ export const ScreenshotStyleSettingsSection: React.FC<ScreenshotStyleSettingsSec
         pillClass="border-fuchsia-200/80 text-fuchsia-800"
         bodyBorderClass="border-fuchsia-100"
         icon={<Sparkles className="w-5 h-5" />}
-        title="গ্লাইড টাইপিং ও প্রিভিউ চিপ"
-        subtitle="সোয়াইপ লেখা ও English/বাংলা প্রিভিউ"
+        title="প্রিভিউ চিপ"
+        subtitle="English ও বাংলা প্রিভিউ চিপ সেটিংস"
         isOpen={openGroups.glide_preview}
         onToggle={() => toggleGroup('glide_preview')}
       >
-        <ColorfulSettingRow
-          iconClass="bg-gradient-to-br from-fuchsia-500 to-purple-600"
-          toggleActiveClass="bg-fuchsia-600"
-          icon={<GlideIconSvg />}
-          title="গ্লাইড টাইপিং"
-          description="অক্ষরের ওপর দিয়ে আঙুল না তুলেই গ্লাইড করে দ্রুত শব্দ লিখুন"
-          checked={settings.glideTypingEnabled !== false}
-          testId="setting-toggle-glide-typing"
-          onChange={(v) => updateSettings({ glideTypingEnabled: v })}
-        />
-
-        <ColorfulSettingRow
-          iconClass="bg-gradient-to-br from-teal-500 to-cyan-600"
-          toggleActiveClass="bg-teal-600"
-          icon={<GlideTrailIconSvg />}
-          title="গ্লাইড ট্রেইল দেখান"
-          description="গ্লাইড করার সময় আঙুলের পেছনে আলোকিত রেখা প্রদর্শন করুন"
-          checked={Boolean(settings.glideTrailEnabled)}
-          testId="setting-toggle-glide-trail"
-          onChange={(v) =>
-            onUpdateState((prev) => ({
-              ...prev,
-              settings: { ...prev.settings, glideTrailEnabled: v },
-              effect: { ...prev.effect, swipeTrailEnabled: v },
-            }))
-          }
-        />
-
         <ColorfulSettingRow
           iconClass="bg-gradient-to-br from-sky-500 to-blue-600"
           toggleActiveClass="bg-sky-600"

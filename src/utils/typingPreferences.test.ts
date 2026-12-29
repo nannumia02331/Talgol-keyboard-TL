@@ -8,6 +8,7 @@ import {
   getHapticStrengthTierLabel,
   hasEnglishKeyLabelsInBengaliLayout,
   hapticStrengthToMs,
+  isSuggestionChipHighlighted,
   loadClipboardTimestamps,
   mergeEnhancedSuggestions,
   pruneExpiredClipboardItems,
@@ -115,5 +116,12 @@ describe('typingPreferences helpers', () => {
       ['আসসালামু আলাইকুম', 'আমি', 'ami', 'amar', 'তুমি']
     );
   });
-});
 
+  it('highlights only the primary suggestion chip when Suggestion Highlight is on', () => {
+    assert.equal(isSuggestionChipHighlighted(0, undefined), true);
+    assert.equal(isSuggestionChipHighlighted(0, true), true);
+    assert.equal(isSuggestionChipHighlighted(1, true), false);
+    assert.equal(isSuggestionChipHighlighted(0, false), false);
+    assert.equal(isSuggestionChipHighlighted(1, false), false);
+  });
+});

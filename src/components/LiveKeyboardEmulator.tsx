@@ -63,12 +63,12 @@ import {
   extractSmartClipboardItems,
   hasEnglishKeyLabelsInBengaliLayout,
   hapticStrengthToMs,
+  isSuggestionChipHighlighted,
   loadClipboardTimestamps,
   mergeEnhancedSuggestions,
   pruneExpiredClipboardItems,
   shouldPushSmartUndoSnapshot,
 } from '../utils/typingPreferences';
-import { appendGlideKey, matchGlideWord } from '../utils/glideTyping';
 import { findMatchingTextShortcuts } from '../utils/shortcutsLogic';
 import {
   DEFAULT_KEYBOARD_GESTURES,
@@ -678,15 +678,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
     longPressActivated: boolean;
     longPressSwipeUsed: boolean;
     keyboardSwiped?: boolean;
-    glideUsed?: boolean;
     captured: boolean;
-  } | null>(null);
-  const glideSessionRef = useRef<{
-    pointerId: number;
-    chars: string[];
-    startX: number;
-    startY: number;
-    active: boolean;
   } | null>(null);
   const clipboardTimestampsRef = useRef<Record<string, number>>((() => {
     try {
@@ -4965,9 +4957,6 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       if (g.spaceSwiped) {
         return;
       }
-      if (g.glideUsed) {
-        return;
-      }
       const dx = e.clientX - g.startX;
       const dy = e.clientY - g.startY;
       const dist = Math.hypot(dx, dy);
@@ -5583,24 +5572,6 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
     clearFullKeyboardSwipe();
     const target = e.target as HTMLElement | null;
     const startedOnSpace = Boolean(target?.closest('[data-key-role="space"]'));
-    const glideBtn = target?.closest('[data-glide-char]') as HTMLElement | null;
-    const glideChar = glideBtn?.getAttribute('data-glide-char') ?? '';
-    if (
-      state.settings.glideTypingEnabled !== false &&
-      !startedOnSpace &&
-      glideChar &&
-      activeLayout.category !== 'calculator'
-    ) {
-      glideSessionRef.current = {
-        pointerId: e.pointerId,
-        chars: appendGlideKey([], glideChar),
-        startX: e.clientX,
-        startY: e.clientY,
-        active: false,
-      };
-    } else {
-      glideSessionRef.current = null;
-    }
     if (!state.settings.keyboardFullSwipeEnabled) return;
     fullKeyboardSwipeRef.current = {
       pointerId: e.pointerId,
@@ -5614,74 +5585,15 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
   };
 
   const handleMatrixPointerEnd = () => {
-    const glide = glideSessionRef.current;
-    glideSessionRef.current = null;
-    if (
-      glide &&
-      glide.active &&
-      glide.chars.length >= 2 &&
-      state.settings.glideTypingEnabled !== false
-    ) {
-      const seq = glide.chars.join('');
-      const dictCandidates = queryWordSuggestionsSync(
-        suggestionQueryLang,
-        glide.chars[0] ?? seq,
-        true,
-        40
-      );
-      const matched = matchGlideWord(glide.chars, dictCandidates);
-      if (matched) {
-        clearPendingAddWord();
-        const beforeNow = readImeBeforeTextFast();
-        const prefixSpace =
-          beforeNow.length > 0 && !/[\s\n(]/.test(beforeNow.slice(-1)) ? ' ' : '';
-        insertStringAtCursor(`${prefixSpace}${matched} `);
-        showToast(`✨ ${matched}`);
-      }
-    }
     setIsPointerDownMatrix(false);
     clearFullKeyboardSwipe();
     window.setTimeout(() => setTrailPoints([]), 240);
   };
 
   const handleMatrixPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    // Glide typing key-sequence hit-testing across letter keys
-    const glide = glideSessionRef.current;
-    if (
-      glide &&
-      glide.pointerId === e.pointerId &&
-      state.settings.glideTypingEnabled !== false &&
-      isPointerDownMatrix
-    ) {
-      const gDist = Math.hypot(e.clientX - glide.startX, e.clientY - glide.startY);
-      if (gDist >= 16) {
-        const hit = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
-        const glideEl = hit?.closest('[data-glide-char]') as HTMLElement | null;
-        const ch = glideEl?.getAttribute('data-glide-char') ?? '';
-        if (ch) {
-          const nextChars = appendGlideKey(glide.chars, ch);
-          if (nextChars.length !== glide.chars.length) {
-            glide.chars = nextChars;
-            if (nextChars.length >= 2 && !glide.active) {
-              glide.active = true;
-              clearPointerTimers();
-              if (keyGesturePointerRef.current) {
-                keyGesturePointerRef.current.glideUsed = true;
-              }
-              setPopupKey(null);
-            }
-            if (glide.active) {
-              setPopupKey({ id: '__glide__', label: nextChars.join('') });
-            }
-          }
-        }
-      }
-    }
-
     const kbs = fullKeyboardSwipeRef.current;
     if (
       state.settings.keyboardFullSwipeEnabled &&
-      !glide?.active &&
       kbs &&
       kbs.pointerId === e.pointerId &&
       !kbs.triggered
@@ -5744,9 +5656,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       }
     }
 
-    const showTrail = Boolean(
-      state.settings.glideTrailEnabled ?? effectiveEffect.swipeTrailEnabled
-    );
+    const showTrail = Boolean(effectiveEffect.swipeTrailEnabled);
     if (!showTrail || !isPointerDownMatrix || !matrixRef.current) return;
     const rect = matrixRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -9058,7 +8968,10 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
                     >
                       {(isDewdropDividerBar ? suggestions.slice(0, 4) : suggestions).map((word, sIdx) => {
                       const canReplaceTyped = currentTypedWord.length > 0;
-                      const isPrimary = sIdx === 0;
+                      const isPrimary = isSuggestionChipHighlighted(
+                        sIdx,
+                        state.settings.suggestionHighlightEnabled
+                      );
                       const isTapped = tappedSuggestionWord === word;
                       const isBanglaWord = /[\u0980-\u09FF]/.test(word);
                       const wordFontFamily = isBanglaWord ? bnSugFont : enSugFont;
@@ -9081,6 +8994,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
                             type="button"
                             data-testid="suggestion-chip"
                             data-word={word}
+                            data-highlighted={isPrimary ? 'true' : 'false'}
                             onContextMenu={(e) => e.preventDefault()}
                             onPointerDown={(e) => {
                               if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -10430,7 +10344,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
             })()}
 
             {/* Touch / Swipe Trail Overlay */}
-            {(state.settings.glideTrailEnabled ?? effectiveEffect.swipeTrailEnabled) &&
+            {effectiveEffect.swipeTrailEnabled &&
               trailPoints.length > 1 && (
               <svg className="absolute inset-0 w-full h-full pointer-events-none z-20">
                 {effectiveEffect.swipeTrailStyle === 'spark_dots' ? (
@@ -10861,13 +10775,6 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
                               : key.role || 'Key')
                           }
                           data-key-role={key.role || 'char'}
-                          data-glide-char={
-                            (!key.role || key.role === 'char') &&
-                            (key.singlePress || key.label) &&
-                            /^[\p{L}]$/u.test((key.singlePress || key.label || '').trim())
-                              ? (key.singlePress || key.label || '').trim().toLowerCase()
-                              : undefined
-                          }
                           onMouseDown={(e) => {
                             if (aiDialogTypingActiveRef.current) e.preventDefault();
                           }}

@@ -1458,6 +1458,7 @@ export interface AppSettings {
   keyHintsVisible?: boolean;
   autoCapitalize: boolean;
   showSuggestionBar: boolean;
+  suggestionHighlightEnabled?: boolean;
   hideToolsWhileTyping: boolean;
   guessMissingLetters?: boolean;
   guessMissingLettersBengali?: boolean;
@@ -1508,8 +1509,6 @@ export interface AppSettings {
   showLayoutIndicator?: boolean;
   layoutIndicatorColors?: Record<string, string>;
   aiVoiceHub?: import('../utils/aiVoiceHub').AiVoiceHubConfig;
-  glideTypingEnabled?: boolean;
-  glideTrailEnabled?: boolean;
   clipboardRetentionHours?: number;
   englishPreviewChipEnabled?: boolean;
   banglaPreviewChipEnabled?: boolean;
