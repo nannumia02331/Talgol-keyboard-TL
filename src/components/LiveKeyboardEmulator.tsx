@@ -32,6 +32,7 @@ import {
   Plus,
   Redo2,
   RotateCcw,
+  EyeOff,
   Search,
   Settings,
   Smile,
@@ -56,9 +57,18 @@ import {
   stepSelectionBackward,
 } from '../utils/ultraBackspace';
 import {
+  CLIPBOARD_TIMESTAMPS_STORAGE_KEY,
+  computePunctuationEdit,
   extractSmartClipboardItems,
+  hasEnglishKeyLabelsInBengaliLayout,
   hapticStrengthToMs,
+  loadClipboardTimestamps,
+  mergeEnhancedSuggestions,
+  pruneExpiredClipboardItems,
+  shouldPushSmartUndoSnapshot,
 } from '../utils/typingPreferences';
+import { appendGlideKey, matchGlideWord } from '../utils/glideTyping';
+import { findMatchingTextShortcuts } from '../utils/shortcutsLogic';
 import {
   DEFAULT_KEYBOARD_GESTURES,
   DEFAULT_NUMBER_ROW_KEYS,
@@ -667,8 +677,32 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
     longPressActivated: boolean;
     longPressSwipeUsed: boolean;
     keyboardSwiped?: boolean;
+    glideUsed?: boolean;
     captured: boolean;
   } | null>(null);
+  const glideSessionRef = useRef<{
+    pointerId: number;
+    chars: string[];
+    startX: number;
+    startY: number;
+    active: boolean;
+  } | null>(null);
+  const clipboardTimestampsRef = useRef<Record<string, number>>((() => {
+    try {
+      return typeof window !== 'undefined'
+        ? loadClipboardTimestamps(window.localStorage.getItem(CLIPBOARD_TIMESTAMPS_STORAGE_KEY))
+        : {};
+    } catch {
+      return {};
+    }
+  })());
+  const banglishInstantRef = useRef<{
+    rawLatin: string;
+    lastBengali: string;
+  } | null>(null);
+  const [englishPreviewBuffer, setEnglishPreviewBuffer] = useState('');
+  const englishPreviewBufferRef = useRef('');
+  const latestSuggestionsRef = useRef<string[]>([]);
   const fullKeyboardSwipeRef = useRef<{
     pointerId: number;
     startX: number;
@@ -1177,6 +1211,10 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
 
   const checkUnknownWordOnSpace = useCallback(
     (beforeText: string): boolean => {
+      if (state.settings.incognitoModeEnabled) {
+        setPendingAddWord((curr) => (curr ? null : curr));
+        return false;
+      }
       if (
         activeLayout.transliterationMode === 'banglish' ||
         activeLayout.id === 'layout-bn-banglish'
@@ -1192,7 +1230,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       setPendingAddWord((curr) => (curr ? null : curr));
       return false;
     },
-    [activeLayout.id, activeLayout.transliterationMode]
+    [activeLayout.id, activeLayout.transliterationMode, state.settings.incognitoModeEnabled]
   );
 
   const triggerSpacebarHopEffects = useCallback(
@@ -1469,6 +1507,15 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
     }, 2000);
   }, []);
 
+  const persistClipboardTimestamps = useCallback((map: Record<string, number>) => {
+    clipboardTimestampsRef.current = map;
+    try {
+      window.localStorage.setItem(CLIPBOARD_TIMESTAMPS_STORAGE_KEY, JSON.stringify(map));
+    } catch {
+      // ignore storage quota
+    }
+  }, []);
+
   const persistClipboardList = useCallback((list: string[]) => {
     try {
       window.localStorage.setItem(CLIPBOARD_STORAGE_KEY, JSON.stringify(list));
@@ -1476,6 +1523,27 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       // ignore storage quota
     }
   }, []);
+
+  const applyClipboardRetention = useCallback(
+    (items: string[], extraNewItems?: string[]) => {
+      const now = Date.now();
+      const map: Record<string, number> = { ...clipboardTimestampsRef.current };
+      if (extraNewItems) {
+        for (const item of extraNewItems) {
+          map[item] = now;
+        }
+      }
+      const pruned = pruneExpiredClipboardItems(
+        items,
+        map,
+        state.settings.clipboardRetentionHours ?? 24,
+        now
+      );
+      persistClipboardTimestamps(pruned.timestamps);
+      return pruned.items;
+    },
+    [persistClipboardTimestamps, state.settings.clipboardRetentionHours]
+  );
 
   const pushClipboardItem = useCallback(
     (raw: string) => {
@@ -1487,7 +1555,8 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       const toAdd = [raw, ...extras];
       setClipboard((prev) => {
         const filtered = prev.filter((x) => !toAdd.includes(x));
-        const next = [...toAdd, ...filtered].slice(0, 30);
+        const merged = [...toAdd, ...filtered].slice(0, 30);
+        const next = applyClipboardRetention(merged, toAdd);
         persistClipboardList(next);
         return next;
       });
@@ -1497,6 +1566,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       }
     },
     [
+      applyClipboardRetention,
       persistClipboardList,
       state.settings.incognitoModeEnabled,
       state.settings.incognitoBlockClipboard,
@@ -1512,13 +1582,22 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
           const clean = parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
-          setClipboard(clean);
-          persistClipboardList(clean);
+          const pruned = applyClipboardRetention(clean);
+          setClipboard(pruned);
+          persistClipboardList(pruned);
           return;
         }
       } catch {
         // ignore parse errors
       }
+    }
+    if (state.settings.incognitoModeEnabled && state.settings.incognitoBlockClipboard) {
+      setClipboard((prev) => {
+        const pruned = applyClipboardRetention(prev);
+        if (pruned.length !== prev.length) persistClipboardList(pruned);
+        return pruned;
+      });
+      return;
     }
     if (!imeOnlyMode && typeof navigator !== 'undefined' && navigator.clipboard?.readText) {
       navigator.clipboard
@@ -1526,8 +1605,14 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
         .then((clipText) => {
           if (clipText && clipText.trim()) {
             setClipboard((prev) => {
-              if (prev[0] === clipText) return prev;
-              const next = [clipText, ...prev.filter((x) => x !== clipText)].slice(0, 30);
+              const base =
+                prev[0] === clipText
+                  ? prev
+                  : [clipText, ...prev.filter((x) => x !== clipText)].slice(0, 30);
+              const next = applyClipboardRetention(
+                base,
+                prev[0] === clipText ? undefined : [clipText]
+              );
               persistClipboardList(next);
               return next;
             });
@@ -1535,7 +1620,24 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
         })
         .catch(() => {});
     }
-  }, [imeOnlyMode, persistClipboardList]);
+  }, [
+    applyClipboardRetention,
+    imeOnlyMode,
+    persistClipboardList,
+    state.settings.incognitoBlockClipboard,
+    state.settings.incognitoModeEnabled,
+  ]);
+
+  useEffect(() => {
+    setClipboard((prev) => {
+      const pruned = applyClipboardRetention(prev);
+      if (pruned.length !== prev.length) {
+        persistClipboardList(pruned);
+        return pruned;
+      }
+      return prev;
+    });
+  }, [applyClipboardRetention, persistClipboardList, state.settings.clipboardRetentionHours]);
 
   useEffect(() => {
     window.__talgolClipboardUpdated = (historyJson: string) => {
@@ -1543,8 +1645,9 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
         const parsed = JSON.parse(historyJson);
         if (Array.isArray(parsed)) {
           const clean = parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
-          setClipboard(clean);
-          persistClipboardList(clean);
+          const pruned = applyClipboardRetention(clean);
+          setClipboard(pruned);
+          persistClipboardList(pruned);
         }
       } catch {
         // ignore
@@ -1558,14 +1661,23 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       window.removeEventListener('focus', refreshClipboardHistory);
       document.removeEventListener('visibilitychange', refreshClipboardHistory);
     };
-  }, [persistClipboardList, refreshClipboardHistory]);
+  }, [applyClipboardRetention, persistClipboardList, refreshClipboardHistory]);
 
   const commitTextChange = useCallback(
     (newText: string, newCursor: number, recordUndo = true) => {
       imeUltraSelectActiveRef.current = false;
       if (recordUndo) {
-        setUndoStack((prev) => [...prev.slice(-30), textRef.current]);
-        setRedoStack([]);
+        const prevText = textRef.current;
+        const shouldRecord = state.settings.smartUndoRedoEnabled
+          ? shouldPushSmartUndoSnapshot(prevText, newText)
+          : true;
+        if (shouldRecord) {
+          setUndoStack((prev) => {
+            if (prev[prev.length - 1] === prevText) return prev;
+            return [...prev.slice(-30), prevText];
+          });
+          setRedoStack([]);
+        }
       }
       textRef.current = newText;
       setText(newText);
@@ -1584,7 +1696,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
         }
       });
     },
-    [imeOnlyMode]
+    [imeOnlyMode, state.settings.smartUndoRedoEnabled]
   );
 
   const applyCursorMove = useCallback((nextPos: number, prevPos?: number) => {
@@ -2172,15 +2284,79 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       const curText = textRef.current;
       const curPos = cursorRef.current;
       const curAnchor = selectionAnchorRef.current;
-      const selStart =
-        curAnchor !== null ? Math.min(curAnchor, curPos) : Math.max(0, curPos - replaceBeforeCount);
+      let effectiveReplaceBefore = replaceBeforeCount;
+      let effectiveStr = str;
+
+      const isBanglishActiveHere =
+        activeLayout.transliterationMode === 'banglish' ||
+        activeLayout.id === 'layout-bn-banglish';
+
+      // Banglish instant convert: convert typed Latin letters live as user types
+      if (
+        !isVoice &&
+        isBanglishActiveHere &&
+        state.settings.banglishInstantConvert &&
+        activeSubPanel === 'none' &&
+        replaceBeforeCount === 0 &&
+        /^[a-zA-Z]$/.test(str)
+      ) {
+        const beforeForInstant = curText.slice(0, curPos);
+        const curInstant = banglishInstantRef.current;
+        const canContinue =
+          curInstant !== null &&
+          curInstant.lastBengali.length > 0 &&
+          beforeForInstant.endsWith(curInstant.lastBengali);
+        const nextRawLatin = canContinue ? curInstant.rawLatin + str : str;
+        const converted =
+          queryWordSuggestionsSync(
+            'banglish',
+            nextRawLatin,
+            state.settings.guessMissingLettersBanglish !== false,
+            1
+          )[0] || transliterateBanglishToBengali(nextRawLatin);
+        if (converted) {
+          effectiveReplaceBefore = canContinue ? curInstant.lastBengali.length : 0;
+          effectiveStr = converted;
+          banglishInstantRef.current = {
+            rawLatin: nextRawLatin,
+            lastBengali: converted,
+          };
+        }
+      } else if (!isVoice && (str.includes(' ') || str.includes('\n') || replaceBeforeCount > 0)) {
+        banglishInstantRef.current = null;
+      }
+
+      const baseSelStart =
+        curAnchor !== null ? Math.min(curAnchor, curPos) : Math.max(0, curPos - effectiveReplaceBefore);
       const selEnd = curAnchor !== null ? Math.max(curAnchor, curPos) : curPos;
+
+      // Punctuation spacing: strip space before punctuation and/or auto-space after
+      if (
+        !isVoice &&
+        effectiveReplaceBefore === 0 &&
+        effectiveStr.length === 1 &&
+        (state.settings.stripSpaceBeforePunctuation || state.settings.autoSpaceAfterPunctuation)
+      ) {
+        const pEdit = computePunctuationEdit(curText.slice(0, baseSelStart), effectiveStr, {
+          stripSpaceBefore: state.settings.stripSpaceBeforePunctuation,
+          autoSpaceAfter: state.settings.autoSpaceAfterPunctuation,
+        });
+        if (pEdit.removeBeforeCount > 0 || pEdit.insertText !== effectiveStr) {
+          effectiveReplaceBefore = pEdit.removeBeforeCount;
+          effectiveStr = pEdit.insertText;
+        }
+      }
+
+      const selStart =
+        curAnchor !== null
+          ? baseSelStart
+          : Math.max(0, curPos - effectiveReplaceBefore);
 
       const prevBefore = curText.slice(0, curPos);
       const rawBefore = curText.slice(0, selStart);
       const rawAfter = curText.slice(selEnd);
-      const combined = rawBefore + str + rawAfter;
-      let nextCursor = selStart + str.length;
+      const combined = rawBefore + effectiveStr + rawAfter;
+      let nextCursor = selStart + effectiveStr.length;
       let finalText = combined;
 
       if (isVoice) {
@@ -2293,11 +2469,18 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       commitTextChange(finalText, nextCursor);
     },
     [
+      activeLayout.id,
       activeLayout.keyModifyingRules,
       activeLayout.replacingModule,
+      activeLayout.transliterationMode,
+      activeSubPanel,
       applyCombinationRules,
       commitTextChange,
       imeOnlyMode,
+      state.settings.autoSpaceAfterPunctuation,
+      state.settings.banglishInstantConvert,
+      state.settings.guessMissingLettersBanglish,
+      state.settings.stripSpaceBeforePunctuation,
       triggerReactiveTypingBoost,
     ]
   );
@@ -2444,6 +2627,74 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       const curPos = cursorRef.current;
       const curAnchor = selectionAnchorRef.current;
 
+      // Trim English preview buffer on backspace
+      if (!forward && englishPreviewBufferRef.current.length > 0) {
+        const trimmedBuf = englishPreviewBufferRef.current.slice(0, -1);
+        englishPreviewBufferRef.current = trimmedBuf;
+        setEnglishPreviewBuffer(trimmedBuf);
+      }
+
+      // Smooth backspace for Banglish instant convert: trim raw Latin char and re-convert
+      if (!forward && curAnchor === null && banglishInstantRef.current) {
+        const inst = banglishInstantRef.current;
+        const beforeCur = curText.slice(0, curPos);
+        if (inst.lastBengali.length > 0 && beforeCur.endsWith(inst.lastBengali)) {
+          const nextLatin = inst.rawLatin.slice(0, -1);
+          const delCount = inst.lastBengali.length;
+          if (!nextLatin) {
+            banglishInstantRef.current = null;
+            if (imeOnlyMode) {
+              const conn = getNativeImeConnection();
+              conn?.deleteSurrounding?.(delCount, 0);
+              if (imeShadowRef.current.synced) {
+                imeShadowRef.current = {
+                  textBefore: applyShadowBufferDelete(imeShadowRef.current.textBefore, delCount),
+                  synced: true,
+                };
+              }
+            }
+            const nextText = curText.slice(0, curPos - delCount) + curText.slice(curPos);
+            commitTextChange(nextText, curPos - delCount);
+            return;
+          }
+          const reconverted =
+            queryWordSuggestionsSync(
+              'banglish',
+              nextLatin,
+              state.settings.guessMissingLettersBanglish !== false,
+              1
+            )[0] || transliterateBanglishToBengali(nextLatin);
+          banglishInstantRef.current = {
+            rawLatin: nextLatin,
+            lastBengali: reconverted,
+          };
+          if (imeOnlyMode) {
+            const conn = getNativeImeConnection();
+            if (conn?.replaceText) {
+              conn.replaceText(delCount, reconverted);
+            } else {
+              conn?.deleteSurrounding?.(delCount, 0);
+              if (reconverted) conn?.commitText?.(reconverted);
+            }
+            if (imeShadowRef.current.synced) {
+              imeShadowRef.current = {
+                textBefore: applyShadowBufferReplace(
+                  imeShadowRef.current.textBefore,
+                  delCount,
+                  reconverted
+                ),
+                synced: true,
+              };
+            }
+          }
+          const nextText =
+            curText.slice(0, curPos - delCount) + reconverted + curText.slice(curPos);
+          commitTextChange(nextText, curPos - delCount + reconverted.length);
+          return;
+        }
+        banglishInstantRef.current = null;
+      }
+
       if (imeOnlyMode) {
         const conn = getNativeImeConnection();
         if (conn) {
@@ -2489,7 +2740,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
         commitTextChange(next, delStart);
       }
     },
-    [commitTextChange, imeOnlyMode]
+    [commitTextChange, imeOnlyMode, state.settings.guessMissingLettersBanglish]
   );
 
   useEffect(() => {
@@ -2880,6 +3131,9 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
           break;
         case 'Spacebar': {
           calcJustEvaluatedRef.current = false;
+          banglishInstantRef.current = null;
+          englishPreviewBufferRef.current = '';
+          setEnglishPreviewBuffer('');
           const beforeText = readImeBeforeTextFast();
           triggerSpacebarWordMelody(beforeText);
           triggerSpacebarHopEffects(beforeText);
@@ -2897,6 +3151,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
                 1
               )[0];
               const isUnknownBanglish =
+                !state.settings.incognitoModeEnabled &&
                 state.settings.showSuggestionBar &&
                 activeSubPanel === 'none' &&
                 activeLayout.category !== 'calculator' &&
@@ -2919,6 +3174,16 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
                 break;
               }
               insertStringAtCursor(' ');
+              break;
+            }
+          }
+          if (!isBanglishActive && state.settings.spaceAcceptsHighlightedSuggestion) {
+            const wordMatch = beforeText.match(/([^\s\n.,!?;:()"'[\]{}]+)$/);
+            const typedTok = wordMatch?.[1] ?? '';
+            const topSug = latestSuggestionsRef.current[0];
+            if (typedTok && topSug && topSug !== typedTok) {
+              clearPendingAddWord();
+              insertStringAtCursor(topSug + ' ', typedTok.length);
               break;
             }
           }
@@ -3748,6 +4013,9 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       if (key.role === 'space') {
         lastContextualOriginRef.current = null;
         recentOriginEntriesRef.current = [];
+        banglishInstantRef.current = null;
+        englishPreviewBufferRef.current = '';
+        setEnglishPreviewBuffer('');
         triggerReactiveTypingBoost(false);
         const beforeText = spaceBeforeText;
         const lastTypedChar = beforeText.slice(-1);
@@ -3788,6 +4056,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
               1
             )[0];
             const isUnknownBanglish =
+              !state.settings.incognitoModeEnabled &&
               !aiDialogTypingActiveRef.current &&
               state.settings.showSuggestionBar &&
               !isListening &&
@@ -3819,6 +4088,26 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
               activeSubPanel === 'none' &&
               !isUnknownBanglish
             ) {
+              setToolsVisible(true);
+            }
+            return;
+          }
+        }
+        if (
+          !isBanglishActive &&
+          !aiDialogTypingActiveRef.current &&
+          !banglishAddDraftRef.current &&
+          state.settings.spaceAcceptsHighlightedSuggestion &&
+          (spaceOutput === null || spaceOutput === ' ')
+        ) {
+          const wordMatch = beforeText.match(/([^\s\n.,!?;:()"'[\]{}]+)$/);
+          const typedTok = wordMatch?.[1] ?? '';
+          const topSug = latestSuggestionsRef.current[0];
+          if (typedTok && topSug && topSug !== typedTok) {
+            clearPendingAddWord();
+            triggerSpacebarHopEffects(beforeText);
+            insertStringAtCursor(topSug + ' ', typedTok.length);
+            if (state.settings.showSuggestionBar && !isListening && activeSubPanel === 'none') {
               setToolsVisible(true);
             }
             return;
@@ -4066,6 +4355,19 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
           calcJustEvaluatedRef.current = false;
         }
         insertStringAtCursor(finalOutput, replaceCount, false);
+        // Track raw English key labels for English preview chip on Bengali layouts
+        if (
+          resolvedLayoutLangRef.current === 'bn' &&
+          key.label &&
+          /^[a-zA-Z]$/.test(key.label.trim())
+        ) {
+          const nextBuf = (englishPreviewBufferRef.current + key.label.trim().toLowerCase()).slice(-24);
+          englishPreviewBufferRef.current = nextBuf;
+          setEnglishPreviewBuffer(nextBuf);
+        } else if (finalOutput.trim().length === 0 || /[\s.,!?;:।]/.test(finalOutput)) {
+          englishPreviewBufferRef.current = '';
+          setEnglishPreviewBuffer('');
+        }
         lastContextualOriginRef.current =
           !fusedFromPrevRule &&
           output &&
@@ -4662,6 +4964,9 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       if (g.spaceSwiped) {
         return;
       }
+      if (g.glideUsed) {
+        return;
+      }
       const dx = e.clientX - g.startX;
       const dy = e.clientY - g.startY;
       const dist = Math.hypot(dx, dy);
@@ -4770,6 +5075,11 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
 
   const deferredTypedWord = useDeferredValue(currentTypedWord);
 
+  const hasEnLabelsOnBnLayout = useMemo(
+    () => hasEnglishKeyLabelsInBengaliLayout(activeLayout),
+    [activeLayout]
+  );
+
   const suggestions = useMemo(() => {
     void dbReadyTick;
     const guessEnabled =
@@ -4778,7 +5088,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
         : suggestionQueryLang === 'bn'
         ? state.settings.guessMissingLettersBengali !== false
         : state.settings.guessMissingLettersBanglish !== false;
-    return Array.from(
+    const baseSuggestions = Array.from(
       new Set(
         queryWordSuggestionsSync(
           suggestionQueryLang,
@@ -4788,14 +5098,58 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
         )
       )
     );
+    const shortcutExpansions =
+      state.settings.textShortcutsEnabled !== false && deferredTypedWord
+        ? findMatchingTextShortcuts(state.textShortcuts, deferredTypedWord, 3)
+        : [];
+    const englishPreviewChip =
+      state.settings.englishPreviewChipEnabled !== false &&
+      hasEnLabelsOnBnLayout &&
+      englishPreviewBuffer.length >= 2 &&
+      deferredTypedWord.length > 0
+        ? englishPreviewBuffer
+        : null;
+    let banglaPreviewChip: string | null = null;
+    if (
+      state.settings.banglaPreviewChipEnabled !== false &&
+      !isBanglishLayout &&
+      resolvedLayoutLang === 'en' &&
+      /^[a-zA-Z]{2,}$/.test(deferredTypedWord)
+    ) {
+      const bnMatch = queryWordSuggestionsSync('banglish', deferredTypedWord, false, 1)[0];
+      if (bnMatch && bnMatch !== deferredTypedWord) {
+        banglaPreviewChip = bnMatch;
+      } else {
+        const translit = transliterateBanglishToBengali(deferredTypedWord);
+        if (translit && translit !== deferredTypedWord) {
+          banglaPreviewChip = translit;
+        }
+      }
+    }
+    return mergeEnhancedSuggestions({
+      baseSuggestions,
+      shortcutExpansions,
+      englishPreviewChip,
+      banglaPreviewChip,
+      maxItems: 14,
+    });
   }, [
     dbReadyTick,
     suggestionQueryLang,
     deferredTypedWord,
+    hasEnLabelsOnBnLayout,
+    englishPreviewBuffer,
+    isBanglishLayout,
+    resolvedLayoutLang,
+    state.textShortcuts,
+    state.settings.textShortcutsEnabled,
+    state.settings.englishPreviewChipEnabled,
+    state.settings.banglaPreviewChipEnabled,
     state.settings.guessMissingLetters,
     state.settings.guessMissingLettersBengali,
     state.settings.guessMissingLettersBanglish,
   ]);
+  latestSuggestionsRef.current = suggestions;
 
   const liveCalcState = useMemo(() => {
     if (activeLayout.category !== 'calculator') return null;
@@ -4834,6 +5188,21 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [banglishAddDraft, changingDraft, pendingRankBoost, aiDialogState, resetAiDialogState]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || state.settings.volumeCursorEnabled === false) return;
+    const onVolumeKey = (e: KeyboardEvent) => {
+      if (e.key === 'VolumeUp' || e.key === 'AudioVolumeUp') {
+        e.preventDefault();
+        moveCursorByStep(-1);
+      } else if (e.key === 'VolumeDown' || e.key === 'AudioVolumeDown') {
+        e.preventDefault();
+        moveCursorByStep(1);
+      }
+    };
+    window.addEventListener('keydown', onVolumeKey);
+    return () => window.removeEventListener('keydown', onVolumeKey);
+  }, [moveCursorByStep, state.settings.volumeCursorEnabled]);
 
   const banglishDraftOpen = Boolean(banglishAddDraft || changingDraft || aiDialogState);
   const lockedDockedHeightWhileDialogRef = useRef<number | null>(null);
@@ -5175,9 +5544,27 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
   const handleMatrixPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     setIsPointerDownMatrix(true);
     clearFullKeyboardSwipe();
-    if (!state.settings.keyboardFullSwipeEnabled) return;
     const target = e.target as HTMLElement | null;
     const startedOnSpace = Boolean(target?.closest('[data-key-role="space"]'));
+    const glideBtn = target?.closest('[data-glide-char]') as HTMLElement | null;
+    const glideChar = glideBtn?.getAttribute('data-glide-char') ?? '';
+    if (
+      state.settings.glideTypingEnabled !== false &&
+      !startedOnSpace &&
+      glideChar &&
+      activeLayout.category !== 'calculator'
+    ) {
+      glideSessionRef.current = {
+        pointerId: e.pointerId,
+        chars: appendGlideKey([], glideChar),
+        startX: e.clientX,
+        startY: e.clientY,
+        active: false,
+      };
+    } else {
+      glideSessionRef.current = null;
+    }
+    if (!state.settings.keyboardFullSwipeEnabled) return;
     fullKeyboardSwipeRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -5190,15 +5577,74 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
   };
 
   const handleMatrixPointerEnd = () => {
+    const glide = glideSessionRef.current;
+    glideSessionRef.current = null;
+    if (
+      glide &&
+      glide.active &&
+      glide.chars.length >= 2 &&
+      state.settings.glideTypingEnabled !== false
+    ) {
+      const seq = glide.chars.join('');
+      const dictCandidates = queryWordSuggestionsSync(
+        suggestionQueryLang,
+        glide.chars[0] ?? seq,
+        true,
+        40
+      );
+      const matched = matchGlideWord(glide.chars, dictCandidates);
+      if (matched) {
+        clearPendingAddWord();
+        const beforeNow = readImeBeforeTextFast();
+        const prefixSpace =
+          beforeNow.length > 0 && !/[\s\n(]/.test(beforeNow.slice(-1)) ? ' ' : '';
+        insertStringAtCursor(`${prefixSpace}${matched} `);
+        showToast(`✨ ${matched}`);
+      }
+    }
     setIsPointerDownMatrix(false);
     clearFullKeyboardSwipe();
     window.setTimeout(() => setTrailPoints([]), 240);
   };
 
   const handleMatrixPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Glide typing key-sequence hit-testing across letter keys
+    const glide = glideSessionRef.current;
+    if (
+      glide &&
+      glide.pointerId === e.pointerId &&
+      state.settings.glideTypingEnabled !== false &&
+      isPointerDownMatrix
+    ) {
+      const gDist = Math.hypot(e.clientX - glide.startX, e.clientY - glide.startY);
+      if (gDist >= 16) {
+        const hit = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+        const glideEl = hit?.closest('[data-glide-char]') as HTMLElement | null;
+        const ch = glideEl?.getAttribute('data-glide-char') ?? '';
+        if (ch) {
+          const nextChars = appendGlideKey(glide.chars, ch);
+          if (nextChars.length !== glide.chars.length) {
+            glide.chars = nextChars;
+            if (nextChars.length >= 2 && !glide.active) {
+              glide.active = true;
+              clearPointerTimers();
+              if (keyGesturePointerRef.current) {
+                keyGesturePointerRef.current.glideUsed = true;
+              }
+              setPopupKey(null);
+            }
+            if (glide.active) {
+              setPopupKey({ id: '__glide__', label: nextChars.join('') });
+            }
+          }
+        }
+      }
+    }
+
     const kbs = fullKeyboardSwipeRef.current;
     if (
       state.settings.keyboardFullSwipeEnabled &&
+      !glide?.active &&
       kbs &&
       kbs.pointerId === e.pointerId &&
       !kbs.triggered
@@ -5261,7 +5707,10 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
       }
     }
 
-    if (!effectiveEffect.swipeTrailEnabled || !isPointerDownMatrix || !matrixRef.current) return;
+    const showTrail = Boolean(
+      state.settings.glideTrailEnabled ?? effectiveEffect.swipeTrailEnabled
+    );
+    if (!showTrail || !isPointerDownMatrix || !matrixRef.current) return;
     const rect = matrixRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -6326,6 +6775,10 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
                         e.stopPropagation();
                         const target = pendingRankBoost;
                         setPendingRankBoost(null);
+                        if (state.settings.incognitoModeEnabled) {
+                          showToast('ইনকগনিটো মোড চালু আছে — শব্দ শেখা বন্ধ');
+                          return;
+                        }
                         const res = saveOrIncreaseSuggestionRank(
                           target.lang,
                           target.query,
@@ -7778,6 +8231,15 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
 
               {/* Horizontally Scrollable Suggestion Bar Content */}
               <div className="relative z-10 flex-1 h-full flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {state.settings.incognitoModeEnabled && !isListening && (
+                  <span
+                    data-testid="incognito-bar-indicator"
+                    title="ইনকগনিটো মোড চালু"
+                    className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-700/85 text-amber-200 shrink-0"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                  </span>
+                )}
                 {isListening ? (
                   /* Voice Input Active: Animated wave strictly inside Suggestion Bar, zero keyboard change */
                   <div className="flex items-center gap-2 w-full min-w-max px-1">
@@ -8634,6 +9096,9 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
                                 return;
                               }
                               clearPendingAddWord();
+                              banglishInstantRef.current = null;
+                              englishPreviewBufferRef.current = '';
+                              setEnglishPreviewBuffer('');
                               if (effectiveSound.enabled && effectiveSound.suggestionSoundId) {
                                 playBuiltInSound('pop', effectiveSound.volume / 100);
                               }
@@ -9928,7 +10393,8 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
             })()}
 
             {/* Touch / Swipe Trail Overlay */}
-            {effectiveEffect.swipeTrailEnabled && trailPoints.length > 1 && (
+            {(state.settings.glideTrailEnabled ?? effectiveEffect.swipeTrailEnabled) &&
+              trailPoints.length > 1 && (
               <svg className="absolute inset-0 w-full h-full pointer-events-none z-20">
                 {effectiveEffect.swipeTrailStyle === 'spark_dots' ? (
                   trailPoints.map((pt, idx) => (
@@ -10358,6 +10824,13 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
                               : key.role || 'Key')
                           }
                           data-key-role={key.role || 'char'}
+                          data-glide-char={
+                            (!key.role || key.role === 'char') &&
+                            (key.singlePress || key.label) &&
+                            /^[\p{L}]$/u.test((key.singlePress || key.label || '').trim())
+                              ? (key.singlePress || key.label || '').trim().toLowerCase()
+                              : undefined
+                          }
                           onMouseDown={(e) => {
                             if (aiDialogTypingActiveRef.current) e.preventDefault();
                           }}

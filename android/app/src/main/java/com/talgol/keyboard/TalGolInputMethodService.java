@@ -10,6 +10,7 @@ import android.graphics.Rect;
 import android.graphics.Region;
 import android.graphics.drawable.ColorDrawable;
 import android.inputmethodservice.InputMethodService;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -48,6 +49,8 @@ public class TalGolInputMethodService extends InputMethodService {
     private boolean selectionMode = false;
     private boolean ultraSelectActive = false;
     private boolean imePageLoaded = false;
+    private boolean volumeCursorEnabled = true;
+    private boolean smartVolumeCursorDuringAudio = false;
     private Boolean pendingInputStartedRestart = null;
     private int currentDockedHeightPx = 0;
     private int dockedOverlayExtraPx = 0;
@@ -158,6 +161,62 @@ public class TalGolInputMethodService extends InputMethodService {
         } else {
             sendDownUpKeyEvents(keyCode);
         }
+    }
+
+    private void reloadVolumeCursorPrefs() {
+        try {
+            SharedPreferences prefs = getSharedPreferences(MainActivity.PREFS_NAME, MODE_PRIVATE);
+            String raw = prefs.getString(MainActivity.KEY_STUDIO_CONFIG, "");
+            if (raw == null || raw.isEmpty()) return;
+            JSONObject root = new JSONObject(raw);
+            JSONObject settingsObj = root.optJSONObject("settings");
+            if (settingsObj == null) {
+                settingsObj = root;
+            }
+            volumeCursorEnabled = settingsObj.optBoolean("volumeCursorEnabled", true);
+            smartVolumeCursorDuringAudio = settingsObj.optBoolean("smartVolumeCursorDuringAudio", false);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private boolean shouldInterceptVolumeCursor() {
+        if (!volumeCursorEnabled) return false;
+        if (getCurrentInputConnection() == null) return false;
+        if (smartVolumeCursorDuringAudio) {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am != null && am.isMusicActive()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+                && shouldInterceptVolumeCursor()) {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) {
+                sendNavKey(
+                        ic,
+                        keyCode == KeyEvent.KEYCODE_VOLUME_UP
+                                ? KeyEvent.KEYCODE_DPAD_LEFT
+                                : KeyEvent.KEYCODE_DPAD_RIGHT,
+                        0
+                );
+                return true;
+            }
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+                && shouldInterceptVolumeCursor()) {
+            return true;
+        }
+        return super.onKeyUp(keyCode, event);
     }
 
     private final ClipboardManager.OnPrimaryClipChangedListener clipChangedListener = () -> {
@@ -371,12 +430,14 @@ public class TalGolInputMethodService extends InputMethodService {
     @Override
     public void onWindowShown() {
         super.onWindowShown();
+        reloadVolumeCursorPrefs();
         ensureImeVisibleAndSized(false);
     }
 
     @Override
     public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
+        reloadVolumeCursorPrefs();
         ensureImeVisibleAndSized(!restarting);
         if (!restarting) {
             ultraSelectActive = false;
@@ -854,6 +915,18 @@ public class TalGolInputMethodService extends InputMethodService {
         @JavascriptInterface
         public void syncConfig(String jsonConfig) {
             MainActivity.saveStudioConfigAsync(TalGolInputMethodService.this, jsonConfig);
+            mainHandler.post(() -> {
+                try {
+                    if (jsonConfig != null && !jsonConfig.isEmpty()) {
+                        JSONObject root = new JSONObject(jsonConfig);
+                        JSONObject settingsObj = root.optJSONObject("settings");
+                        if (settingsObj == null) settingsObj = root;
+                        volumeCursorEnabled = settingsObj.optBoolean("volumeCursorEnabled", true);
+                        smartVolumeCursorDuringAudio = settingsObj.optBoolean("smartVolumeCursorDuringAudio", false);
+                    }
+                } catch (Exception ignored) {
+                }
+            });
         }
 
         @JavascriptInterface

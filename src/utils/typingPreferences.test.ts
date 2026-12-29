@@ -6,7 +6,12 @@ import {
   extractSmartClipboardItems,
   getClipboardRetentionLabel,
   getHapticStrengthTierLabel,
+  hasEnglishKeyLabelsInBengaliLayout,
   hapticStrengthToMs,
+  loadClipboardTimestamps,
+  mergeEnhancedSuggestions,
+  pruneExpiredClipboardItems,
+  shouldPushSmartUndoSnapshot,
 } from './typingPreferences';
 
 describe('typingPreferences helpers', () => {
@@ -55,4 +60,60 @@ describe('typingPreferences helpers', () => {
       { removeBeforeCount: 0, insertText: '.' }
     );
   });
+
+  it('prunes expired clipboard entries according to retention hours', () => {
+    const now = 100 * 3600 * 1000;
+    const timestamps = loadClipboardTimestamps(
+      JSON.stringify({
+        oldClip: now - 25 * 3600 * 1000,
+        freshClip: now - 2 * 3600 * 1000,
+      })
+    );
+    const pruned = pruneExpiredClipboardItems(['freshClip', 'oldClip', 'newClip'], timestamps, 24, now);
+    assert.deepEqual(pruned.items, ['freshClip', 'newClip']);
+    assert.equal(pruned.removedCount, 1);
+
+    const neverPruned = pruneExpiredClipboardItems(['freshClip', 'oldClip'], timestamps, 0, now);
+    assert.deepEqual(neverPruned.items, ['freshClip', 'oldClip']);
+    assert.equal(neverPruned.removedCount, 0);
+  });
+
+  it('groups word typing for smart undo snapshots and splits at boundaries', () => {
+    assert.equal(shouldPushSmartUndoSnapshot('', 'h'), true);
+    assert.equal(shouldPushSmartUndoSnapshot('he', 'hel'), false);
+    assert.equal(shouldPushSmartUndoSnapshot('hello', 'hello '), true);
+    assert.equal(shouldPushSmartUndoSnapshot('hello ', 'hello w'), true);
+    assert.equal(shouldPushSmartUndoSnapshot('hello ', 'hello'), true);
+    assert.equal(shouldPushSmartUndoSnapshot('hello', 'hell'), false);
+    assert.equal(shouldPushSmartUndoSnapshot('hi', 'hi,'), true);
+  });
+
+  it('detects Bengali layouts using English key labels and merges preview chips cleanly', () => {
+    assert.equal(
+      hasEnglishKeyLabelsInBengaliLayout({
+        languageTag: 'bn',
+        rows: [
+          {
+            keys: [
+              { label: 'a', singlePress: 'া' },
+              { label: 'k', singlePress: 'ক' },
+              { label: 'm', singlePress: 'ম' },
+              { label: 'l', singlePress: 'ল' },
+              { label: 'n', singlePress: 'ন' },
+            ],
+          },
+        ],
+      }),
+      true
+    );
+    assert.deepEqual(
+      mergeEnhancedSuggestions({
+        baseSuggestions: ['ami', 'amar', 'তুমি'],
+        shortcutExpansions: ['আসসালামু আলাইকুম'],
+        banglaPreviewChip: 'আমি',
+      }),
+      ['আসসালামু আলাইকুম', 'আমি', 'ami', 'amar', 'তুমি']
+    );
+  });
 });
+

@@ -104,3 +104,149 @@ export function computePunctuationEdit(
   const insertText = options.autoSpaceAfter ? `${punctChar} ` : punctChar;
   return { removeBeforeCount, insertText };
 }
+
+export const CLIPBOARD_TIMESTAMPS_STORAGE_KEY = 'talgol_clipboard_timestamps_v1';
+
+export function loadClipboardTimestamps(raw: string | null | undefined): Record<string, number> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        out[k] = v;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Prunes clipboard items older than `retentionHours`.
+ * `retentionHours <= 0` disables auto-expiration completely.
+ * Items without a recorded timestamp are assigned `nowMs` so existing clips
+ * aren't wiped abruptly on upgrade.
+ */
+export function pruneExpiredClipboardItems(
+  items: string[],
+  timestamps: Record<string, number>,
+  retentionHours?: number,
+  nowMs: number = Date.now()
+): { items: string[]; timestamps: Record<string, number>; removedCount: number } {
+  const hours =
+    typeof retentionHours === 'number' && Number.isFinite(retentionHours)
+      ? retentionHours
+      : 24;
+  const nextTimestamps: Record<string, number> = {};
+  if (hours <= 0) {
+    for (const item of items) {
+      nextTimestamps[item] = timestamps[item] ?? nowMs;
+    }
+    return { items, timestamps: nextTimestamps, removedCount: 0 };
+  }
+
+  const maxAgeMs = hours * 3600 * 1000;
+  const nextItems: string[] = [];
+  let removedCount = 0;
+
+  for (const item of items) {
+    const savedAt = timestamps[item];
+    if (typeof savedAt === 'number' && nowMs - savedAt > maxAgeMs) {
+      removedCount += 1;
+      continue;
+    }
+    nextItems.push(item);
+    nextTimestamps[item] = savedAt ?? nowMs;
+  }
+
+  return { items: nextItems, timestamps: nextTimestamps, removedCount };
+}
+
+const SMART_UNDO_BOUNDARY_RE = /[\s\n.,!?;:()[\]{}"'।]/;
+
+/**
+ * Determines whether a text transition should create a new undo snapshot
+ * when Smart Undo/Redo is enabled. Groups consecutive word characters so Undo
+ * steps back by word/space/punctuation rather than one character at a time.
+ */
+export function shouldPushSmartUndoSnapshot(prevText: string, nextText: string): boolean {
+  if (prevText === nextText) return false;
+  if (!prevText || !nextText) return true;
+  const diff = nextText.length - prevText.length;
+  if (Math.abs(diff) !== 1) return true;
+
+  if (diff === 1) {
+    // Check inserted char
+    const prevLast = prevText[prevText.length - 1] ?? '';
+    let i = 0;
+    while (i < prevText.length && prevText[i] === nextText[i]) i += 1;
+    const inserted = nextText[i] ?? '';
+    if (SMART_UNDO_BOUNDARY_RE.test(inserted)) return true;
+    if (SMART_UNDO_BOUNDARY_RE.test(prevLast) && i === prevText.length) return true;
+    return false;
+  }
+
+  // diff === -1 (single char delete)
+  let i = 0;
+  while (i < nextText.length && prevText[i] === nextText[i]) i += 1;
+  const deleted = prevText[i] ?? '';
+  return SMART_UNDO_BOUNDARY_RE.test(deleted);
+}
+
+/**
+ * Detects whether a Bengali layout uses English ASCII letter labels on its keys
+ * (such as phonetic/Bangla-on-QWERTY layouts) so the English preview chip applies.
+ */
+export function hasEnglishKeyLabelsInBengaliLayout(layout: {
+  languageTag?: string;
+  name?: string;
+  rows: Array<{ keys: Array<{ label?: string; singlePress?: string }> }>;
+}): boolean {
+  const isBn =
+    layout.languageTag === 'bn' ||
+    layout.rows.some((r) =>
+      r.keys.some((k) => /[\u0980-\u09FF]/.test(k.singlePress || ''))
+    );
+  if (!isBn) return false;
+  let asciiLabelCount = 0;
+  for (const r of layout.rows) {
+    for (const k of r.keys) {
+      if (k.label && /^[a-zA-Z]$/.test(k.label.trim())) {
+        asciiLabelCount += 1;
+      }
+    }
+  }
+  return asciiLabelCount >= 5;
+}
+
+/**
+ * Merges optional English / Bangla preview chips and matching text-shortcut
+ * expansions into the live suggestion list without duplicating entries.
+ */
+export function mergeEnhancedSuggestions(params: {
+  baseSuggestions: string[];
+  shortcutExpansions?: string[];
+  englishPreviewChip?: string | null;
+  banglaPreviewChip?: string | null;
+  maxItems?: number;
+}): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const push = (val: string | null | undefined) => {
+    const clean = val?.trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    out.push(clean);
+  };
+
+  for (const exp of params.shortcutExpansions ?? []) push(exp);
+  push(params.englishPreviewChip);
+  push(params.banglaPreviewChip);
+  for (const sug of params.baseSuggestions) push(sug);
+
+  return out.slice(0, params.maxItems ?? 14);
+}
+

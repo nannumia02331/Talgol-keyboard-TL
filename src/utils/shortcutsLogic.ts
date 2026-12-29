@@ -87,3 +87,27 @@ export function deleteTextShortcut(
 ): TextShortcut[] {
   return existing.filter((sc) => sc.id !== id);
 }
+
+/** Returns shortcut expansions matching the currently typed word (exact first, then prefix). */
+export function findMatchingTextShortcuts(
+  existing: TextShortcut[],
+  typedWord: string,
+  limit = 3
+): string[] {
+  const query = typedWord.trim().toLowerCase();
+  if (!query || existing.length === 0) return [];
+  const exact: string[] = [];
+  const prefix: string[] = [];
+  for (const sc of existing) {
+    const trig = sc.trigger.trim().toLowerCase();
+    const exp = sc.expansion.trim();
+    if (!trig || !exp) continue;
+    if (trig === query) {
+      exact.push(exp);
+    } else if (query.length >= 2 && trig.startsWith(query)) {
+      prefix.push(exp);
+    }
+  }
+  return [...exact, ...prefix].slice(0, limit);
+}
+
