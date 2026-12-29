@@ -22,6 +22,7 @@ import {
 } from '../../shared/aiPrompts';
 import {
   type AiServerStatus,
+  DEFAULT_AI_SERVER_BASE_URL,
   fetchAiServerStatus,
   getConfiguredAiServerBaseUrl,
   isLocalAndroidAssetHost,
@@ -90,7 +91,10 @@ export const AiVoiceTab: React.FC<AiVoiceTabProps> = ({ state, onUpdateState }) 
   // Server connection state (moved from Desk Buddy → AiVoiceHubPanel)
   const [serverStatus, setServerStatus] = useState<AiServerStatus | null>(null);
   const [serverUrlDraft, setServerUrlDraft] = useState<string>(
-    () => state.settings.aiVoiceHub?.serverBaseUrl || getConfiguredAiServerBaseUrl() || ''
+    () =>
+      state.settings.aiVoiceHub?.serverBaseUrl ||
+      getConfiguredAiServerBaseUrl() ||
+      DEFAULT_AI_SERVER_BASE_URL
   );
   const [serverTesting, setServerTesting] = useState(false);
   const [serverFeedback, setServerFeedback] = useState<{

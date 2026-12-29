@@ -49,6 +49,7 @@ export interface AiApiResult {
 }
 
 export const AI_API_BASE_STORAGE_KEY = 'talgol_ai_api_base';
+export const DEFAULT_AI_SERVER_BASE_URL = 'https://talgol-keyboard-nn.ai.studio/';
 
 let inMemoryAiServerBaseUrl: string | null = null;
 
@@ -139,7 +140,12 @@ export function getConfiguredAiServerBaseUrl(): string | null {
     typeof (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_AI_API_BASE_URL === 'string'
       ? (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_AI_API_BASE_URL
       : '';
-  return normalizeAiServerBaseUrl(envBase);
+  const normalizedEnv = normalizeAiServerBaseUrl(envBase);
+  if (normalizedEnv) return normalizedEnv;
+  if (isLocalAndroidAssetHost()) {
+    return normalizeAiServerBaseUrl(DEFAULT_AI_SERVER_BASE_URL);
+  }
+  return null;
 }
 
 export function resolveAiApiUrl(path: string, explicitBase?: string | null): string {
