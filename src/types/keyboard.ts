@@ -1134,7 +1134,13 @@ export type PandoraParticleEffect =
   | 'aurora_ribbon'
   | 'music_visualizer'
   | 'butterfly_garden'
-  | 'matrix_glyphs';
+  | 'matrix_glyphs'
+  | 'diamond_sparkles'
+  | 'confetti_rain'
+  | 'rain_streaks'
+  | 'ember_sparks'
+  | 'prism_rings'
+  | 'autumn_leaves';
 
 export interface PandoraAnimatedConfig {
   enabled: boolean;

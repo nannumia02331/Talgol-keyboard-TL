@@ -50,7 +50,11 @@ import {
 } from '../SuggestionBarIcons';
 import { ThemeBackgroundLayer } from '../ThemeBackgroundLayer';
 import { getThemeVariantKeyOverride, SchemeMotifStickerSvg } from '../ThemeVariantRenderers';
-import { PandoraAnimatedTab, PandoraWorldPreset } from './PandoraAnimatedTab';
+import {
+  buildPandoraAnimatedTheme,
+  PandoraAnimatedTab,
+  PandoraWorldPreset,
+} from './PandoraAnimatedTab';
 import { CompactKeyboardPreviewModal } from './CompactKeyboardPreviewModal';
 
 interface TalGolThemesTabProps {
@@ -590,89 +594,15 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
     }
   };
 
-  const buildTempThemeFromPreset = (preset: PandoraWorldPreset): KeyboardTheme => {
-    const animatedThemeId = `theme-pandora-anim-${preset.id}`;
-    return {
-      ...activeTheme,
-      id: animatedThemeId,
-      name: `${preset.name} (Animated)`,
-      source: 'custom',
-      themeVariant: undefined,
-      disableVariantStickers: true,
-      accentColor: preset.accentColor,
-      specialKeyBgColor: preset.accentColor,
-      specialKeyTextColor: '#0F172A',
-      defaultBackground: preset.livePreset
-        ? {
-            type: 'live_wallpaper',
-            solidColor: preset.gradientFrom,
-            gradientFrom: preset.gradientFrom,
-            gradientTo: preset.gradientTo,
-            gradientAngle: 135,
-            livePreset: preset.livePreset,
-          }
-        : {
-            type: 'animation',
-            solidColor: preset.gradientFrom,
-            gradientFrom: preset.gradientFrom,
-            gradientTo: preset.gradientTo,
-            gradientAngle: 135,
-            animationStyle: 'aurora',
-          },
-      perLayoutBackgrounds: {},
-      keyStyle: {
-        ...activeTheme.keyStyle,
-        backgroundColor: preset.keyBg,
-        textColor: preset.keyText,
-        borderWidth: 1,
-        borderColor: `${preset.accentColor}55`,
-        glossy: true,
-      },
-    };
-  };
+  const buildTempThemeFromPreset = (preset: PandoraWorldPreset): KeyboardTheme =>
+    buildPandoraAnimatedTheme(preset, activeTheme);
 
   const applyAnimatedPreset = (preset: PandoraWorldPreset) => {
     onUpdateState((prev) => {
       const animatedThemeId = `theme-pandora-anim-${preset.id}`;
       const baseTheme = prev.themes.find((t) => t.id === prev.activeThemeId) ?? prev.themes[0];
       const existingAnimTheme = prev.themes.find((t) => t.id === animatedThemeId);
-      const builtTheme: KeyboardTheme = {
-        ...baseTheme,
-        id: animatedThemeId,
-        name: `${preset.name} (Animated)`,
-        source: 'custom',
-        themeVariant: undefined,
-        disableVariantStickers: true,
-        accentColor: preset.accentColor,
-        specialKeyBgColor: preset.accentColor,
-        specialKeyTextColor: '#0F172A',
-        defaultBackground: preset.livePreset
-          ? {
-              type: 'live_wallpaper',
-              solidColor: preset.gradientFrom,
-              gradientFrom: preset.gradientFrom,
-              gradientTo: preset.gradientTo,
-              gradientAngle: 135,
-              livePreset: preset.livePreset,
-            }
-          : {
-              type: 'animation',
-              solidColor: preset.gradientFrom,
-              gradientFrom: preset.gradientFrom,
-              gradientTo: preset.gradientTo,
-              gradientAngle: 135,
-              animationStyle: 'aurora',
-            },
-        perLayoutBackgrounds: {},
-        keyStyle: {
-          ...baseTheme.keyStyle,
-          backgroundColor: preset.keyBg,
-          textColor: preset.keyText,
-          borderWidth: 1,
-          borderColor: `${preset.accentColor}55`,
-          glossy: true,
-        },
-      };
+      const builtTheme = buildPandoraAnimatedTheme(preset, baseTheme, animatedThemeId);
 
       const nextThemes = existingAnimTheme
         ? prev.themes.map((t) => (t.id === animatedThemeId ? builtTheme : t))
@@ -682,6 +612,10 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
         ...prev,
         themes: nextThemes,
         activeThemeId: animatedThemeId,
+        settings: {
+          ...prev.settings,
+          layoutThemeMap: {},
+        },
         effect: {
           ...prev.effect,
           pressEffectEnabled: true,

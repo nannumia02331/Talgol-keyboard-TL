@@ -219,6 +219,128 @@ export const PandoraAnimatedOverlay: React.FC<PandoraAnimatedOverlayProps> = ({
             {['ক', 'খ', '০', '১', '⚡', 'অ', 'গ', '৯'][idx % 8]}
           </span>
         ))}
+
+      {effect === 'diamond_sparkles' &&
+        items.map((s, idx) => (
+          <span
+            key={idx}
+            className="absolute animate-talgol-pandora-twinkle"
+            style={{
+              left: `${s.left}%`,
+              top: `${12 + ((idx * 21) % 76)}%`,
+              fontSize: `${10 + (idx % 3) * 4}px`,
+              color: idx % 3 === 0 ? '#FFFFFF' : idx % 3 === 1 ? '#FDE68A' : '#7DD3FC',
+              textShadow:
+                idx % 2 === 0
+                  ? '0 0 10px rgba(255,255,255,0.95)'
+                  : '0 0 12px rgba(253,224,71,0.9)',
+              animationDelay: `${(s.delay * 0.65).toFixed(2)}s`,
+              ['--pdur' as string]: `${(2.2 + (idx % 3) * 0.5) / speedFactor}s`,
+            }}
+          >
+            ✦
+          </span>
+        ))}
+
+      {effect === 'confetti_rain' &&
+        items.map((s, idx) => {
+          const colors = ['#F43F5E', '#FACC15', '#22D3EE', '#A78BFA', '#34D399', '#FB923C'];
+          const color = colors[idx % colors.length];
+          return (
+            <span
+              key={idx}
+              className="absolute -top-3 rounded-[2px] animate-talgol-pandora-fall"
+              style={{
+                left: `${s.left}%`,
+                width: `${idx % 2 === 0 ? 7 : 5}px`,
+                height: `${idx % 2 === 0 ? 4 : 9}px`,
+                backgroundColor: color,
+                boxShadow: `0 0 8px ${color}AA`,
+                animationDelay: `${s.delay}s`,
+                ['--pdur' as string]: `${(3.8 / speedFactor).toFixed(2)}s`,
+                ['--pdx' as string]: `${s.dx * 1.4}px`,
+              }}
+            />
+          );
+        })}
+
+      {effect === 'rain_streaks' &&
+        items.map((s, idx) => (
+          <span
+            key={idx}
+            className="absolute -top-5 w-[1.5px] h-8 rounded-full animate-talgol-pandora-fall"
+            style={{
+              left: `${s.left}%`,
+              background:
+                idx % 2 === 0
+                  ? 'linear-gradient(180deg, transparent, rgba(56,189,248,0.92), rgba(255,255,255,0.95))'
+                  : 'linear-gradient(180deg, transparent, rgba(232,121,249,0.85), rgba(255,255,255,0.9))',
+              boxShadow: idx % 2 === 0 ? '0 0 6px #38BDF8' : '0 0 6px #E879F9',
+              animationDelay: `${(s.delay * 0.45).toFixed(2)}s`,
+              ['--pdur' as string]: `${(1.9 / speedFactor).toFixed(2)}s`,
+              ['--pdx' as string]: '22px',
+            }}
+          />
+        ))}
+
+      {effect === 'ember_sparks' &&
+        items.map((s, idx) => (
+          <span
+            key={idx}
+            className="absolute -bottom-2 rounded-full animate-talgol-pandora-rise"
+            style={{
+              left: `${s.left}%`,
+              width: `${3 + (idx % 3) * 2}px`,
+              height: `${3 + (idx % 3) * 2}px`,
+              background: idx % 2 === 0 ? '#FB923C' : '#F43F5E',
+              boxShadow:
+                idx % 2 === 0
+                  ? '0 0 10px #F97316, 0 0 16px #FDE047'
+                  : '0 0 10px #F43F5E, 0 0 16px #FB923C',
+              animationDelay: `${(s.delay * 0.7).toFixed(2)}s`,
+              ['--pdur' as string]: `${(3.1 / speedFactor).toFixed(2)}s`,
+              ['--pdx' as string]: `${s.dx * 1.2}px`,
+            }}
+          />
+        ))}
+
+      {effect === 'prism_rings' &&
+        [
+          { left: 26, top: 44, delay: 0, color: '#22D3EE' },
+          { left: 72, top: 58, delay: 1.2, color: '#E879F9' },
+          { left: 50, top: 48, delay: 2.3, color: '#FACC15' },
+        ].map((ring, idx) => (
+          <span
+            key={idx}
+            className="absolute rounded-full border-2 animate-talgol-pandora-ring"
+            style={{
+              left: `${ring.left}%`,
+              top: `${ring.top}%`,
+              width: '54px',
+              height: '54px',
+              borderColor: ring.color,
+              boxShadow: `0 0 16px ${ring.color}88, inset 0 0 10px ${ring.color}44`,
+              animationDelay: `${ring.delay}s`,
+              ['--pdur' as string]: `${(3.6 / speedFactor).toFixed(2)}s`,
+            }}
+          />
+        ))}
+
+      {effect === 'autumn_leaves' &&
+        items.map((s, idx) => (
+          <span
+            key={idx}
+            className="absolute -top-3 text-xs animate-talgol-pandora-fall"
+            style={{
+              left: `${s.left}%`,
+              animationDelay: `${s.delay}s`,
+              ['--pdur' as string]: `${(5.1 / speedFactor).toFixed(2)}s`,
+              ['--pdx' as string]: `${s.dx * 1.6}px`,
+            }}
+          >
+            {idx % 3 === 0 ? '🍁' : idx % 3 === 1 ? '🍂' : '🧡'}
+          </span>
+        ))}
     </div>
   );
 };

@@ -1043,6 +1043,50 @@
   animation: talgol-pandora-firefly var(--pdur, 3.6s) ease-in-out infinite;
 }
 
+@keyframes talgol-pandora-twinkle {
+  0%, 100% {
+    transform: scale(0.45) rotate(0deg);
+    opacity: 0.15;
+  }
+  50% {
+    transform: scale(1.25) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+@keyframes talgol-pandora-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(0.2);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes talgol-pandora-bg-shift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.animate-talgol-pandora-twinkle {
+  animation: talgol-pandora-twinkle var(--pdur, 2.8s) ease-in-out infinite;
+}
+
+.animate-talgol-pandora-ring {
+  animation: talgol-pandora-ring var(--pdur, 3.8s) ease-out infinite;
+}
+
+.animate-talgol-pandora-bg {
+  background-size: 180% 180%;
+  animation: talgol-pandora-bg-shift 7s ease-in-out infinite;
+}
+
 /* =====================================================================
  * PowerPoint Keyboard Show & Layout Change Transitions
  * ===================================================================== */
