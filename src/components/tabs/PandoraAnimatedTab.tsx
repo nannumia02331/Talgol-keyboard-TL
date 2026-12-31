@@ -14,7 +14,10 @@ import { PandoraAnimatedOverlay } from '../PandoraAnimatedOverlay';
 import {
   buildPandoraAnimatedTheme,
   filterPandoraPresetsByMood,
+  getContrastTextColor,
+  getKeyStyleVisualMeta,
   PANDORA_ANIMATED_PRESETS,
+  PANDORA_KEY_STYLE_LABELS,
   PANDORA_MOOD_CATEGORIES,
   type PandoraMoodCategory,
   type PandoraWorldPreset,
@@ -310,6 +313,22 @@ export const PandoraAnimatedTab: React.FC<PandoraAnimatedTabProps> = ({
           const isActive = cfg.enabled && cfg.presetId === preset.id;
           const angle = preset.gradientAngle ?? 135;
           const secondary = preset.secondaryAccent ?? preset.accentColor;
+          const visual = getKeyStyleVisualMeta(preset);
+          const isLightSurface = preset.surfaceTone === 'light';
+          const isWire = preset.keyStyleVariant === 'outlined_wire';
+          const isMatte = preset.keyStyleVariant === 'solid_matte';
+          const enterText = getContrastTextColor(preset.accentColor);
+          const spaceBg =
+            isLightSurface && preset.keyBg !== 'rgba(255, 255, 255, 0.72)'
+              ? preset.keyBg
+              : isWire
+              ? preset.keyBg
+              : `linear-gradient(90deg, ${preset.accentColor}38, ${secondary}38)`;
+          const spaceText =
+            isLightSurface || preset.keyStyleVariant === 'retro_typewriter'
+              ? preset.keyText
+              : preset.keyText;
+          const miniRadius = Math.min(11, Math.max(4, Math.round(visual.borderRadiusPx * 0.65)));
           return (
             <div
               key={preset.id}
@@ -333,7 +352,12 @@ export const PandoraAnimatedTab: React.FC<PandoraAnimatedTabProps> = ({
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">{preset.name}</p>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="text-[11px] text-slate-500 truncate">{preset.name}</p>
+                      <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                        {PANDORA_KEY_STYLE_LABELS[preset.keyStyleVariant]}
+                      </span>
+                    </div>
                   </div>
                   {isActive && (
                     <span className="px-2 py-0.5 rounded-md bg-fuchsia-50 border border-fuchsia-200 text-[10px] font-bold text-fuchsia-700 shrink-0">
@@ -346,17 +370,34 @@ export const PandoraAnimatedTab: React.FC<PandoraAnimatedTabProps> = ({
                 <div
                   className="relative h-28 rounded-xl overflow-hidden border p-2 flex flex-col justify-between animate-talgol-pandora-bg"
                   style={{
-                    borderColor: `${preset.accentColor}66`,
+                    borderColor: isLightSurface
+                      ? 'rgba(148, 163, 184, 0.45)'
+                      : `${preset.accentColor}66`,
                     backgroundImage: `linear-gradient(${angle}deg, ${preset.gradientFrom}, ${preset.gradientTo}, ${preset.gradientFrom})`,
-                    boxShadow: `inset 0 0 22px ${secondary}28`,
+                    boxShadow: isLightSurface
+                      ? 'inset 0 0 18px rgba(255,255,255,0.6)'
+                      : `inset 0 0 22px ${secondary}28`,
                   }}
                 >
+                  {/* Blueprint subtle drafting grid for wireframe style */}
+                  {isWire && (
+                    <div
+                      className="pointer-events-none absolute inset-0 opacity-20"
+                      style={{
+                        backgroundImage: `linear-gradient(${preset.accentColor}66 1px, transparent 1px), linear-gradient(90deg, ${preset.accentColor}66 1px, transparent 1px)`,
+                        backgroundSize: '14px 14px',
+                      }}
+                    />
+                  )}
+
                   {/* Top glowing suggestion/toolbar rim preview */}
                   <div
                     className="relative z-10 h-1.5 rounded-full opacity-90"
                     style={{
                       background: `linear-gradient(90deg, ${preset.accentColor}, ${secondary}, ${preset.accentColor})`,
-                      boxShadow: `0 0 10px ${preset.accentColor}CC`,
+                      boxShadow: isMatte || isLightSurface
+                        ? 'none'
+                        : `0 0 10px ${preset.accentColor}CC`,
                     }}
                   />
 
@@ -365,12 +406,12 @@ export const PandoraAnimatedTab: React.FC<PandoraAnimatedTabProps> = ({
                       ...cfg,
                       enabled: true,
                       particleOverlay: preset.particleOverlay,
-                      intensity: 78,
+                      intensity: isLightSurface ? 62 : 78,
                     }}
                   />
 
-                  {/* Two-row mini Bangla keycap preview */}
-                  <div className="relative z-10 space-y-1 opacity-95">
+                  {/* Two-row mini Bangla keycap preview matching preset's physical key style */}
+                  <div className="relative z-10 space-y-1 opacity-98">
                     <div className="grid grid-cols-7 gap-1">
                       {['ক', 'খ', 'গ', 'ঘ', 'ঙ', 'চ', '⌫'].map((k) => (
                         <div
@@ -378,10 +419,14 @@ export const PandoraAnimatedTab: React.FC<PandoraAnimatedTabProps> = ({
                           style={{
                             backgroundColor: preset.keyBg,
                             color: preset.keyText,
-                            borderColor: `${preset.accentColor}60`,
-                            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.2)',
+                            borderColor: visual.borderColor,
+                            borderWidth: visual.borderWidth,
+                            borderRadius: `${miniRadius}px`,
+                            boxShadow: visual.thumbnailShadow,
                           }}
-                          className="h-6 rounded-md border text-[10px] font-semibold flex items-center justify-center backdrop-blur-[2px]"
+                          className={`h-6 text-[10px] font-semibold flex items-center justify-center ${
+                            preset.keyStyleVariant === 'glass' ? 'backdrop-blur-[2px]' : ''
+                          }`}
                         >
                           {k}
                         </div>
@@ -390,30 +435,41 @@ export const PandoraAnimatedTab: React.FC<PandoraAnimatedTabProps> = ({
                     <div className="grid grid-cols-7 gap-1">
                       <div
                         style={{
-                          backgroundColor: `${preset.accentColor}38`,
-                          color: preset.keyText,
-                          borderColor: `${preset.accentColor}88`,
+                          backgroundColor: isLightSurface
+                            ? preset.keyBg
+                            : isWire
+                            ? preset.keyBg
+                            : `${preset.accentColor}38`,
+                          color: isLightSurface ? preset.keyText : preset.keyText,
+                          borderColor: visual.borderColor,
+                          borderWidth: visual.borderWidth,
+                          borderRadius: `${miniRadius}px`,
+                          boxShadow: visual.thumbnailShadow,
                         }}
-                        className="h-5 rounded-md border text-[9px] font-bold flex items-center justify-center col-span-2"
+                        className="h-5 text-[9px] font-bold flex items-center justify-center col-span-2"
                       >
                         ১২৩
                       </div>
                       <div
                         style={{
-                          background: `linear-gradient(90deg, ${preset.accentColor}44, ${secondary}44)`,
-                          color: preset.keyText,
-                          borderColor: `${preset.accentColor}99`,
+                          background: spaceBg,
+                          color: spaceText,
+                          borderColor: visual.borderColor,
+                          borderWidth: visual.borderWidth,
+                          borderRadius: `${miniRadius}px`,
+                          boxShadow: visual.thumbnailShadow,
                         }}
-                        className="h-5 rounded-md border text-[9px] font-bold flex items-center justify-center col-span-4"
+                        className="h-5 text-[9px] font-bold flex items-center justify-center col-span-4"
                       >
                         বাংলা
                       </div>
                       <div
                         style={{
                           backgroundColor: preset.accentColor,
-                          color: '#0F172A',
+                          color: enterText,
+                          borderRadius: `${miniRadius}px`,
                         }}
-                        className="h-5 rounded-md text-[10px] font-extrabold flex items-center justify-center"
+                        className="h-5 text-[10px] font-extrabold flex items-center justify-center"
                       >
                         ↵
                       </div>

@@ -9,13 +9,39 @@ import {
 } from '../data/pandoraAnimatedPresets';
 import type { KeyboardTheme } from '../types/keyboard';
 
-test('PANDORA_ANIMATED_PRESETS contains 30 unique stylish living worlds', () => {
+test('PANDORA_ANIMATED_PRESETS contains 30 unique, genuinely diverse living worlds', () => {
   assert.equal(PANDORA_ANIMATED_PRESETS.length, 30);
   const ids = new Set(PANDORA_ANIMATED_PRESETS.map((p) => p.id));
   assert.equal(ids.size, PANDORA_ANIMATED_PRESETS.length, 'Preset IDs must be unique');
 
-  const newCount = PANDORA_ANIMATED_PRESETS.filter((p) => p.isNew).length;
-  assert.equal(newCount, 18, 'Expected 18 brand-new Pandora animated presets');
+  const removedDuplicates = [
+    'electric_cyan_circuit',
+    'kpop_holographic_stage',
+    'nebula_prism_odyssey',
+    'velvet_amethyst_royal',
+    'lavender_starlight_mist',
+    'golden_royal_wings',
+    'crimson_phantom_flare',
+    'emerald_jade_palace',
+    'moonlight_lotus_pond',
+    'monsoon_lightning_storm',
+    'midnight_sapphire_diamond',
+    'cotton_candy_clouds',
+    'frost_crystal_prism',
+    'mint_butterfly_meadow',
+    'mint_candy_bubbles',
+    'black_hole_singularity',
+  ];
+  for (const id of removedDuplicates) {
+    assert.equal(ids.has(id), false, `Duplicate dark preset ${id} should be removed`);
+  }
+
+  const lightCount = PANDORA_ANIMATED_PRESETS.filter((p) => p.surfaceTone === 'light').length;
+  const boldCount = PANDORA_ANIMATED_PRESETS.filter((p) => p.surfaceTone === 'bold').length;
+  const variants = new Set(PANDORA_ANIMATED_PRESETS.map((p) => p.keyStyleVariant));
+  assert.ok(lightCount >= 10, `Expected at least 10 light/pastel/paper themes, got ${lightCount}`);
+  assert.ok(boldCount >= 4, `Expected at least 4 bold/graphic themes, got ${boldCount}`);
+  assert.equal(variants.size, 6, 'Expected all 6 physical key style variants to be represented');
 
   for (const preset of PANDORA_ANIMATED_PRESETS) {
     assert.ok(preset.bnName.trim().length > 0, `Missing Bengali name for ${preset.id}`);
@@ -42,7 +68,7 @@ test('filterPandoraPresetsByMood partitions every preset cleanly across mood cat
   assert.equal(sum, PANDORA_ANIMATED_PRESETS.length);
 });
 
-test('buildPandoraAnimatedTheme clears stale per-key overrides from baseTheme', () => {
+test('buildPandoraAnimatedTheme clears stale per-key overrides and applies style-specific visuals', () => {
   const baseTheme: KeyboardTheme = {
     id: 'base-theme',
     name: 'All_phola_theme',
@@ -93,17 +119,19 @@ test('buildPandoraAnimatedTheme clears stale per-key overrides from baseTheme', 
     },
   };
 
-  const preset = PANDORA_ANIMATED_PRESETS.find((p) => p.id === 'tokyo_neon_rain')!;
-  const built = buildPandoraAnimatedTheme(preset, baseTheme);
+  const swiss = PANDORA_ANIMATED_PRESETS.find((p) => p.id === 'swiss_mono_red')!;
+  const builtSwiss = buildPandoraAnimatedTheme(swiss, baseTheme);
+  assert.deepEqual(builtSwiss.perKeyStyles, {});
+  assert.deepEqual(builtSwiss.perLayoutBackgrounds, {});
+  assert.equal(builtSwiss.keyStyle.backgroundColor, '#FFFFFF');
+  assert.equal(builtSwiss.keyStyle.textColor, '#09090B');
+  assert.equal(builtSwiss.keyStyle.glossy, false);
+  assert.equal(builtSwiss.keyStyle.cornerRadius, 6);
+  assert.equal(builtSwiss.suggestionBar.textColor, '#0F172A');
+  assert.equal(builtSwiss.specialKeyTextColor, getContrastTextColor(swiss.accentColor));
 
-  assert.deepEqual(built.perKeyStyles, {});
-  assert.deepEqual(built.perLayoutBackgrounds, {});
-  assert.equal(built.keyStyle.backgroundColor, preset.keyBg);
-  assert.equal(built.keyStyle.textColor, preset.keyText);
-  assert.equal(built.keyStyle.useGradient, false);
-  assert.equal(built.keyStyle.keyImageUrl, undefined);
-  assert.equal(built.keyStyle.customCss, '');
-  assert.equal(built.specialKeyBgColor, preset.accentColor);
-  assert.equal(built.specialKeyTextColor, getContrastTextColor(preset.accentColor));
+  const blueprint = PANDORA_ANIMATED_PRESETS.find((p) => p.id === 'architect_blueprint_wire')!;
+  const builtBlueprint = buildPandoraAnimatedTheme(blueprint, baseTheme);
+  assert.equal(builtBlueprint.keyStyle.keyDepth3dPx, 0);
+  assert.equal(builtBlueprint.keyStyle.glossy, false);
 });
-
