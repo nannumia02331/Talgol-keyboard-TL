@@ -13,7 +13,6 @@ import {
   CopyPlus,
   Download,
   FileUp,
-  GripHorizontal,
   Image as ImageIcon,
   Layers,
   Palette,
@@ -192,6 +191,12 @@ const GLOSS_BTN_VIOLET =
 const GLOSS_BTN_ORANGE =
   'min-h-[28px] px-2 py-0.5 rounded-xl text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 border border-orange-500 bg-orange-500 hover:bg-orange-600 active:scale-[0.98] transition-colors';
 
+const GLOSS_BTN_SKY =
+  'min-h-[28px] px-2 py-0.5 rounded-xl text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 border border-sky-600 bg-sky-600 hover:bg-sky-700 active:scale-[0.98] transition-colors';
+
+const GLOSS_BTN_INDIGO =
+  'min-h-[28px] px-2 py-0.5 rounded-xl text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 border border-indigo-600 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] transition-colors';
+
 const GLOSS_BTN_GLASS =
   'min-h-[28px] px-2 py-0.5 rounded-xl text-slate-800 font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 border border-slate-300 bg-white hover:bg-slate-50 active:scale-[0.98] transition-colors';
 
@@ -329,6 +334,18 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
   );
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [selectedKeyId, setSelectedKeyId] = useState<string | null>(null);
+  const [layoutPropertyOpen, setLayoutPropertyOpen] = useState(false);
+  const [heightWidthOpen, setHeightWidthOpen] = useState(false);
+  const [showHeroBanner, setShowHeroBanner] = useState(true);
+  const [multiSelectedKeyIds, setMultiSelectedKeyIds] = useState<string[]>([]);
+  const [keyPickerScope, setKeyPickerScope] = useState<'row' | 'all'>('row');
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setShowHeroBanner(false);
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [iconCategoryTab, setIconCategoryTab] = useState<KeyIconCategoryTab>('static');
   const [staticIconSearch, setStaticIconSearch] = useState('');
 
@@ -506,6 +523,42 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         keys: r.keys.map((k) => (k.id === selectedKey.id ? updater(k) : k)),
       })),
     }));
+  };
+
+  const validMultiKeyIds = useMemo(() => {
+    if (multiSelectedKeyIds.length === 0) return [];
+    const existingIds = new Set<string>();
+    editingLayout.rows.forEach((r) => r.keys.forEach((k) => existingIds.add(k.id)));
+    return multiSelectedKeyIds.filter((id) => existingIds.has(id));
+  }, [editingLayout.rows, multiSelectedKeyIds]);
+
+  const effectiveTargetKeyIds = useMemo(() => {
+    if (validMultiKeyIds.length > 0) return validMultiKeyIds;
+    return selectedKey ? [selectedKey.id] : [];
+  }, [validMultiKeyIds, selectedKey]);
+
+  const mutateTargetKeys = (updater: (key: KeyboardKey) => KeyboardKey) => {
+    if (effectiveTargetKeyIds.length === 0) return;
+    const idSet = new Set(effectiveTargetKeyIds);
+    mutateLayout((layout) => ({
+      ...layout,
+      rows: layout.rows.map((r) => ({
+        ...r,
+        keys: r.keys.map((k) => (idSet.has(k.id) ? updater(k) : k)),
+      })),
+    }));
+  };
+
+  const toggleMultiKeyId = (keyId: string) => {
+    setMultiSelectedKeyIds((prev) => {
+      const existing = new Set<string>();
+      editingLayout.rows.forEach((r) => r.keys.forEach((k) => existing.add(k.id)));
+      const cleaned = prev.filter((id) => existing.has(id));
+      if (cleaned.includes(keyId)) {
+        return cleaned.filter((id) => id !== keyId);
+      }
+      return [...cleaned, keyId];
+    });
   };
 
   // ======================== SAF Backup & Import ========================
@@ -1002,28 +1055,17 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
     setSelectedKeyId(nextRow?.keys[0]?.id || null);
   };
 
-  const handleMoveKey = (dir: -1 | 1) => {
-    if (!selectedKey || !selectedKeyRow) return;
-    const idx = selectedKeyRow.keys.findIndex((k) => k.id === selectedKey.id);
-    const targetIdx = idx + dir;
-    if (targetIdx < 0 || targetIdx >= selectedKeyRow.keys.length) return;
-    mutateLayout((layout) => ({
-      ...layout,
-      rows: layout.rows.map((r) => {
-        if (r.id !== selectedKeyRow.id) return r;
-        const arr = [...r.keys];
-        const [item] = arr.splice(idx, 1);
-        arr.splice(targetIdx, 0, item);
-        return { ...r, keys: arr };
-      }),
-    }));
-  };
-
   const handleMoveRow = (dir: -1 | 1) => {
     if (!selectedKeyRow) return;
-    const idx = editingLayout.rows.findIndex((r) => r.id === selectedKeyRow.id);
+    const movingRowId = selectedKeyRow.id;
+    const movingKeyId = selectedKeyRow.keys.some((k) => k.id === selectedKey?.id)
+      ? selectedKey?.id || null
+      : selectedKeyRow.keys[0]?.id || null;
+    const idx = editingLayout.rows.findIndex((r) => r.id === movingRowId);
     const target = idx + dir;
     if (target < 0 || target >= editingLayout.rows.length) return;
+    setSelectedRowId(movingRowId);
+    if (movingKeyId) setSelectedKeyId(movingKeyId);
     mutateLayout((layout) => {
       const arr = [...layout.rows];
       const [item] = arr.splice(idx, 1);
@@ -1535,8 +1577,9 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         </div>
       )}
 
-      {/* 1. HERO IMAGE BANNER (always visible) + CREATE/IMPORT/BACKUP + SAVE/SAVE AS/SET DEFAULT */}
+      {/* 1. HERO IMAGE BANNER (auto-hides after 8s) + CREATE/IMPORT/BACKUP + SAVE/SAVE AS/SET DEFAULT */}
       <div className={`${GLASS_CARD} p-2.5 sm:p-3 space-y-2.5 bg-gradient-to-b from-slate-900/5 via-sky-50/85 to-indigo-50/90 border-sky-200 overflow-hidden`}>
+        {showHeroBanner && (
         <div
           data-testid="layout-studio-hero-banner"
           className="relative rounded-2xl overflow-hidden border border-indigo-300/60 shadow-[0_10px_28px_rgba(30,58,138,0.22)] transition-all duration-300 bg-gradient-to-br from-[#0c1445] via-[#101b5c] to-[#0a0f33] select-none"
@@ -1846,6 +1889,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
               </g>
             </svg>
         </div>
+        )}
 
         <div
           data-testid="top-action-buttons-row"
@@ -1958,6 +2002,40 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
           </button>
         </div>
 
+        {/* Collapsible Layout Property section (Layout Name through Karcinho; hidden by default) */}
+        <div
+          data-testid="layout-property-section"
+          className="rounded-2xl border border-emerald-200/90 bg-white/75 overflow-hidden"
+        >
+          <button
+            type="button"
+            data-testid="layout-property-toggle-btn"
+            onClick={() => setLayoutPropertyOpen((v) => !v)}
+            className="w-full px-2.5 py-2 flex items-center justify-between gap-2 text-left bg-gradient-to-r from-emerald-50/90 via-teal-50/50 to-white hover:bg-emerald-50 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Settings2 className="w-4 h-4" />
+              </div>
+              <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                Layout Property
+              </span>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100/90 text-emerald-800 border border-emerald-200/80 truncate max-w-[140px]">
+                {editingLayout.name}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-emerald-200/80 text-emerald-800 text-[11px] font-semibold shrink-0">
+              <span>{layoutPropertyOpen ? 'Hide' : 'Show'}</span>
+              {layoutPropertyOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </div>
+          </button>
+
+          {layoutPropertyOpen && (
+            <div className="p-2 sm:p-2.5 border-t border-emerald-100 space-y-2.5 bg-white/80">
         {/* Stylish Non-Editable Layout Name TextView */}
         <div>
           <span className="text-[11px] font-bold text-slate-700 block mb-0.5">
@@ -2259,6 +2337,9 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
             </label>
           </div>
         </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* 3. KEYBOARD PREVIEW SECTION (Themed, Interactive Selection & Drag-and-Drop) */}
@@ -2298,15 +2379,17 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
             {editingLayout.rows.map((row) => {
               const rowSelected = row.id === selectedKeyRow?.id;
               const rowHeight = row.heightPx ?? state.size.rowHeightPx;
+              const rowWidthPct = row.widthPercent && row.widthPercent < 100 ? row.widthPercent : 100;
               return (
                 <div
                   key={row.id}
                   data-studio-row-id={row.id}
                   onClick={() => setSelectedRowId(row.id)}
-                  className={`flex items-center w-full rounded-xl transition-all ${
+                  className={`flex items-center mx-auto rounded-xl transition-all ${
                     rowSelected ? 'ring-1 ring-sky-300/60 bg-white/5' : ''
                   }`}
                   style={{
+                    width: rowWidthPct < 100 ? `${rowWidthPct}%` : '100%',
                     gap: `${row.horizontalGap ?? state.size.horizontalGapPx}px`,
                     minHeight: `${rowHeight}px`,
                     padding: '1px',
@@ -2314,6 +2397,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
                 >
                   {row.keys.map((key, kIdx) => {
                     const isSelected = key.id === selectedKey?.id;
+                    const isMultiSelected = heightWidthOpen && validMultiKeyIds.includes(key.id);
                     const isSpecial = key.role && key.role !== 'char';
                     const isDropHere =
                       dropTarget?.rowId === row.id && dropTarget?.index === kIdx;
@@ -2342,13 +2426,16 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
                         type="button"
                         data-studio-key-id={key.id}
                         onPointerDown={(e) => handlePreviewKeyPointerDown(key, row.id, kIdx, e)}
-                        onClick={() => {
+                        onClick={(e) => {
                           if (suppressNextClickRef.current) {
                             suppressNextClickRef.current = false;
                             return;
                           }
                           setSelectedRowId(row.id);
                           setSelectedKeyId(key.id);
+                          if (heightWidthOpen && (e.ctrlKey || e.metaKey || e.shiftKey)) {
+                            toggleMultiKeyId(key.id);
+                          }
                           onSelectKeyForSizing?.(key.id);
                         }}
                         style={{
@@ -2381,7 +2468,9 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
                             : {}),
                         }}
                         className={`relative overflow-hidden flex items-center justify-center px-1 transition-all cursor-grab active:cursor-grabbing ${
-                          isSelected
+                          isMultiSelected
+                            ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-slate-900 scale-[1.03] z-10'
+                            : isSelected
                             ? 'ring-2 ring-cyan-300 ring-offset-1 ring-offset-slate-900 scale-[1.03] z-10'
                             : 'hover:brightness-110'
                         } ${isDropHere ? 'border-l-4 border-l-amber-400' : ''}`}
@@ -2480,7 +2569,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
           </div>
         )}
 
-        {/* Toolbar Below Preview: Single Horizontal Scroll Line for Add Key, Delete Key, Duplicate Key, Add Row, Remove Row */}
+        {/* Toolbar Below Preview: Single Horizontal Scroll Line for Add Key, Delete Key, Duplicate Key, Add Row, Row Up, Row Down, Remove Row */}
         <div
           data-testid="key-row-actions-bar"
           className="flex flex-nowrap items-center gap-1.5 pt-0.5 overflow-x-auto no-scrollbar pb-1"
@@ -2521,6 +2610,33 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
           </button>
           <button
             type="button"
+            data-testid="toolbar-row-up-btn"
+            disabled={
+              !selectedKeyRow ||
+              editingLayout.rows.findIndex((r) => r.id === selectedKeyRow.id) <= 0
+            }
+            onClick={() => handleMoveRow(-1)}
+            className={`${GLOSS_BTN_SKY} shrink-0 whitespace-nowrap disabled:opacity-45`}
+          >
+            <ArrowUp className="w-4 h-4" />
+            Row Up
+          </button>
+          <button
+            type="button"
+            data-testid="toolbar-row-down-btn"
+            disabled={
+              !selectedKeyRow ||
+              editingLayout.rows.findIndex((r) => r.id === selectedKeyRow.id) >=
+                editingLayout.rows.length - 1
+            }
+            onClick={() => handleMoveRow(1)}
+            className={`${GLOSS_BTN_INDIGO} shrink-0 whitespace-nowrap disabled:opacity-45`}
+          >
+            <ArrowDown className="w-4 h-4" />
+            Row Down
+          </button>
+          <button
+            type="button"
             disabled={editingLayout.rows.length <= 1}
             onClick={handleRemoveRow}
             className={`${GLOSS_BTN_ORANGE} shrink-0 whitespace-nowrap disabled:opacity-45`}
@@ -2530,279 +2646,599 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
           </button>
         </div>
 
-        {/* Key Left/Right & Row Up/Down Move + Live Key Width (Weight & px) & Row Height Sliders */}
-        <div className={`${GLASS_SUBCARD} p-2.5 space-y-2`}>
-          <div
-            data-testid="key-row-move-bar"
-            className="flex flex-nowrap items-center gap-1 sm:gap-1.5"
+        {/* Height & Width Collapsible Section (Hidden by default) */}
+        <div
+          data-testid="height-width-section"
+          className="rounded-2xl border border-sky-200/90 bg-white/80 overflow-hidden"
+        >
+          <button
+            type="button"
+            data-testid="height-width-toggle-btn"
+            onClick={() => setHeightWidthOpen((v) => !v)}
+            className="w-full px-2.5 py-2 flex items-center justify-between gap-2 text-left bg-gradient-to-r from-sky-50/90 via-indigo-50/50 to-white hover:bg-sky-50 transition-colors cursor-pointer"
           >
-            <span className="hidden sm:inline-flex p-1 rounded-lg bg-sky-50 text-sky-600 border border-sky-100 shrink-0" title="Move Key / Row">
-              <GripHorizontal className="w-4 h-4" />
-            </span>
-            <button
-              type="button"
-              disabled={!selectedKey}
-              onClick={() => handleMoveKey(-1)}
-              className={`${GLOSS_BTN_GLASS} flex-1 min-w-0 !px-1.5 sm:!px-1.5 !py-0.5 !gap-1 !text-[10.5px] sm:!text-xs whitespace-nowrap`}
-            >
-              <ArrowLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-              <span>Key Left</span>
-            </button>
-            <button
-              type="button"
-              disabled={!selectedKey}
-              onClick={() => handleMoveKey(1)}
-              className={`${GLOSS_BTN_GLASS} flex-1 min-w-0 !px-1.5 sm:!px-1.5 !py-0.5 !gap-1 !text-[10.5px] sm:!text-xs whitespace-nowrap`}
-            >
-              <span>Key Right</span>
-              <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-            </button>
-            <button
-              type="button"
-              disabled={!selectedKeyRow}
-              onClick={() => handleMoveRow(-1)}
-              className={`${GLOSS_BTN_GLASS} flex-1 min-w-0 !px-1.5 sm:!px-1.5 !py-0.5 !gap-1 !text-[10.5px] sm:!text-xs whitespace-nowrap`}
-            >
-              <ArrowUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-              <span>Row Up</span>
-            </button>
-            <button
-              type="button"
-              disabled={!selectedKeyRow}
-              onClick={() => handleMoveRow(1)}
-              className={`${GLOSS_BTN_GLASS} flex-1 min-w-0 !px-1.5 sm:!px-1.5 !py-0.5 !gap-1 !text-[10.5px] sm:!text-xs whitespace-nowrap`}
-            >
-              <ArrowDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-              <span>Row Down</span>
-            </button>
-          </div>
-
-          {(() => {
-            const isPxWidth = Boolean(
-              selectedKey && selectedKey.widthPx !== undefined && selectedKey.widthPx > 0
-            );
-            const isWeightWidth = !isPxWidth;
-
-            return (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {/* Column 1: Key Width Sliders (Weight on top, px directly below) */}
-                <div className="space-y-2">
-                  {/* 1. Key Width (Weight) Slider */}
-                  <div
-                    className={`rounded-xl p-2 space-y-1 transition-all ${
-                      isWeightWidth
-                        ? 'bg-white/90 border border-blue-300 ring-1 ring-blue-400/20 shadow-xs'
-                        : 'bg-slate-100/70 border border-slate-200/80 opacity-55'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        disabled={!selectedKey}
-                        onClick={() => {
-                          if (!selectedKey) return;
-                          mutateSelectedKey((k) => ({
-                            ...k,
-                            width: k.width ?? 1,
-                            widthPx: undefined,
-                          }));
-                        }}
-                        className="flex items-center gap-1.5 text-left text-xs font-bold text-slate-800 disabled:opacity-50"
-                        title="Click to use Width (Weight)"
-                      >
-                        <span
-                          className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                            isWeightWidth
-                              ? 'border-blue-600 bg-blue-600'
-                              : 'border-slate-400 bg-white'
-                          }`}
-                        >
-                          {isWeightWidth && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                        </span>
-                        <span>Key Width (Weight)</span>
-                        <span
-                          className={`text-[10px] px-1.5 py-0.2 rounded font-semibold ${
-                            isWeightWidth
-                              ? 'bg-blue-100 text-blue-800'
-                              : 'bg-slate-200 text-slate-600'
-                          }`}
-                        >
-                          {isWeightWidth ? 'Active' : 'Deactivated'}
-                        </span>
-                      </button>
-
-                      <input
-                        type="number"
-                        min={0.4}
-                        max={6}
-                        step={0.05}
-                        disabled={!selectedKey || !isWeightWidth}
-                        value={Number((selectedKey?.width ?? 1).toFixed(2))}
-                        onChange={(e) => {
-                          const val = Math.max(0.4, Math.min(6, Number(e.target.value) || 1));
-                          mutateSelectedKey((k) => ({ ...k, width: val, widthPx: undefined }));
-                        }}
-                        className={`w-20 rounded-xl border-2 px-2 py-0.5 text-xs font-mono-tabular text-right font-bold focus:outline-none ${
-                          isWeightWidth
-                            ? 'border-sky-300/80 bg-white text-slate-900 focus:border-blue-500'
-                            : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
-                        }`}
-                      />
-                    </div>
-                    <input
-                      type="range"
-                      min={0.4}
-                      max={6}
-                      step={0.05}
-                      disabled={!selectedKey || !isWeightWidth}
-                      value={selectedKey?.width ?? 1}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        mutateSelectedKey((k) => ({ ...k, width: val, widthPx: undefined }));
-                      }}
-                      className={`w-full ${
-                        isWeightWidth ? 'accent-blue-600 cursor-pointer' : 'accent-slate-400 cursor-not-allowed'
-                      }`}
-                    />
-                  </div>
-
-                  {/* 2. Key Width (px) Slider (Directly below Key Width (Weight)) */}
-                  <div
-                    className={`rounded-xl p-2 space-y-1 transition-all ${
-                      isPxWidth
-                        ? 'bg-white/90 border border-emerald-300 ring-1 ring-emerald-400/20 shadow-xs'
-                        : 'bg-slate-100/70 border border-slate-200/80 opacity-55'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        disabled={!selectedKey}
-                        onClick={() => {
-                          if (!selectedKey) return;
-                          const initialPx =
-                            selectedKey.widthPx ??
-                            Math.max(20, Math.min(240, Math.round((selectedKey.width ?? 1) * 36)));
-                          mutateSelectedKey((k) => ({
-                            ...k,
-                            widthPx: initialPx,
-                          }));
-                        }}
-                        className="flex items-center gap-1.5 text-left text-xs font-bold text-slate-800 disabled:opacity-50"
-                        title="Click to use Width (px)"
-                      >
-                        <span
-                          className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                            isPxWidth
-                              ? 'border-emerald-600 bg-emerald-600'
-                              : 'border-slate-400 bg-white'
-                          }`}
-                        >
-                          {isPxWidth && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                        </span>
-                        <span>Key Width (px)</span>
-                        <span
-                          className={`text-[10px] px-1.5 py-0.2 rounded font-semibold ${
-                            isPxWidth
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-slate-200 text-slate-600'
-                          }`}
-                        >
-                          {isPxWidth ? 'Active' : 'Deactivated'}
-                        </span>
-                      </button>
-
-                      <input
-                        type="number"
-                        min={20}
-                        max={240}
-                        step={1}
-                        disabled={!selectedKey || !isPxWidth}
-                        value={
-                          isPxWidth
-                            ? selectedKey?.widthPx ?? 36
-                            : Math.max(20, Math.min(240, Math.round((selectedKey?.width ?? 1) * 36)))
-                        }
-                        onChange={(e) => {
-                          const val = Math.max(20, Math.min(240, Number(e.target.value) || 36));
-                          mutateSelectedKey((k) => ({ ...k, widthPx: val }));
-                        }}
-                        className={`w-20 rounded-xl border-2 px-2 py-0.5 text-xs font-mono-tabular text-right font-bold focus:outline-none ${
-                          isPxWidth
-                            ? 'border-emerald-300/80 bg-white text-slate-900 focus:border-emerald-500'
-                            : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
-                        }`}
-                      />
-                    </div>
-                    <input
-                      type="range"
-                      min={20}
-                      max={240}
-                      step={1}
-                      disabled={!selectedKey || !isPxWidth}
-                      value={
-                        isPxWidth
-                          ? selectedKey?.widthPx ?? 36
-                          : Math.max(20, Math.min(240, Math.round((selectedKey?.width ?? 1) * 36)))
-                      }
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        mutateSelectedKey((k) => ({ ...k, widthPx: val }));
-                      }}
-                      className={`w-full ${
-                        isPxWidth ? 'accent-emerald-600 cursor-pointer' : 'accent-slate-400 cursor-not-allowed'
-                      }`}
-                    />
-                  </div>
-                </div>
-
-                {/* Column 2: Row Height Slider + Input */}
-                <div className="rounded-xl bg-white/80 border border-sky-200/75 p-2 space-y-1 h-fit">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-800">Row Height (px)</span>
-                    <input
-                      type="number"
-                      min={28}
-                      max={96}
-                      step={1}
-                      disabled={!selectedKeyRow}
-                      value={selectedKeyRow?.heightPx ?? state.size.rowHeightPx}
-                      onChange={(e) => {
-                        const val = Math.max(28, Math.min(96, Number(e.target.value) || state.size.rowHeightPx));
-                        if (!selectedKeyRow) return;
-                        mutateLayout((l) => ({
-                          ...l,
-                          rows: l.rows.map((r) =>
-                            r.id === selectedKeyRow.id ? { ...r, heightPx: val } : r
-                          ),
-                        }));
-                      }}
-                      className="w-20 rounded-xl border-2 border-sky-300/80 bg-white px-2 py-0.5 text-xs font-mono-tabular text-right font-bold focus:outline-none focus:border-blue-500"
-                    />
-                  </div>
-                  <input
-                    type="range"
-                    min={28}
-                    max={96}
-                    step={1}
-                    disabled={!selectedKeyRow}
-                    value={selectedKeyRow?.heightPx ?? state.size.rowHeightPx}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (!selectedKeyRow) return;
-                      mutateLayout((l) => ({
-                        ...l,
-                        rows: l.rows.map((r) =>
-                          r.id === selectedKeyRow.id ? { ...r, heightPx: val } : r
-                        ),
-                      }));
-                    }}
-                    className="w-full accent-emerald-600"
-                  />
-                </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Sliders className="w-4 h-4" />
               </div>
-            );
-          })()}
+              <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                Height &amp; Width
+              </span>
+              {effectiveTargetKeyIds.length > 0 && (
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200 shrink-0">
+                  {effectiveTargetKeyIds.length > 1
+                    ? `${effectiveTargetKeyIds.length} keys`
+                    : selectedKey?.label || '1 key'}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-sky-200/80 text-sky-800 text-[11px] font-semibold shrink-0">
+              <span>{heightWidthOpen ? 'Hide' : 'Show'}</span>
+              {heightWidthOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </div>
+          </button>
+
+          {heightWidthOpen &&
+            (() => {
+              const selectedRowIdx = selectedKeyRow
+                ? editingLayout.rows.findIndex((r) => r.id === selectedKeyRow.id)
+                : -1;
+              const currentRowHeight = selectedKeyRow?.heightPx ?? state.size.rowHeightPx;
+              const currentRowWidth = selectedKeyRow?.widthPercent ?? 100;
+
+              const targetKeysList: KeyboardKey[] = [];
+              const targetSet = new Set(effectiveTargetKeyIds);
+              editingLayout.rows.forEach((r) =>
+                r.keys.forEach((k) => {
+                  if (targetSet.has(k.id)) targetKeysList.push(k);
+                })
+              );
+              const sampleKey = targetKeysList[0] ?? selectedKey ?? null;
+              const isPxWidth = Boolean(
+                sampleKey && sampleKey.widthPx !== undefined && sampleKey.widthPx > 0
+              );
+              const isWeightWidth = !isPxWidth;
+              const sampleKeyHeight =
+                sampleKey?.heightPx ?? selectedKeyRow?.heightPx ?? state.size.rowHeightPx;
+              const sampleKeyWeight = Number((sampleKey?.width ?? 1).toFixed(2));
+              const sampleKeyWidthPx = isPxWidth
+                ? sampleKey?.widthPx ?? 36
+                : Math.max(20, Math.min(240, Math.round((sampleKey?.width ?? 1) * 36)));
+
+              const selectableKeys: Array<{ key: KeyboardKey; rowIndex: number }> =
+                keyPickerScope === 'all'
+                  ? editingLayout.rows.flatMap((r, rIdx) =>
+                      r.keys.map((k) => ({ key: k, rowIndex: rIdx }))
+                    )
+                  : selectedKeyRow
+                  ? selectedKeyRow.keys.map((k) => ({
+                      key: k,
+                      rowIndex: Math.max(0, selectedRowIdx),
+                    }))
+                  : [];
+
+              return (
+                <div className="p-2 sm:p-2.5 border-t border-sky-100 space-y-2.5 bg-white/85">
+                  {/* 1. Selected Row Height & Row Width */}
+                  <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-xs font-extrabold text-emerald-900">
+                        Selected Row {selectedRowIdx >= 0 ? `(#${selectedRowIdx + 1})` : ''}
+                      </span>
+                      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                        {editingLayout.rows.map((r, rIdx) => {
+                          const active = r.id === selectedKeyRow?.id;
+                          return (
+                            <button
+                              key={r.id}
+                              type="button"
+                              onClick={() => setSelectedRowId(r.id)}
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50'
+                              }`}
+                            >
+                              R{rIdx + 1}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {/* Row Height (px) */}
+                      <div className="rounded-xl bg-white border border-emerald-200/75 p-2 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-800">Row Height (px)</span>
+                          <div className="flex items-center gap-1">
+                            {selectedKeyRow?.heightPx !== undefined && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!selectedKeyRow) return;
+                                  mutateLayout((l) => ({
+                                    ...l,
+                                    rows: l.rows.map((r) =>
+                                      r.id === selectedKeyRow.id ? { ...r, heightPx: undefined } : r
+                                    ),
+                                  }));
+                                }}
+                                className="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-600 cursor-pointer"
+                              >
+                                Auto
+                              </button>
+                            )}
+                            <input
+                              type="number"
+                              data-testid="hw-row-height-input"
+                              min={28}
+                              max={96}
+                              step={1}
+                              disabled={!selectedKeyRow}
+                              value={currentRowHeight}
+                              onChange={(e) => {
+                                const val = Math.max(
+                                  28,
+                                  Math.min(96, Number(e.target.value) || state.size.rowHeightPx)
+                                );
+                                if (!selectedKeyRow) return;
+                                mutateLayout((l) => ({
+                                  ...l,
+                                  rows: l.rows.map((r) =>
+                                    r.id === selectedKeyRow.id ? { ...r, heightPx: val } : r
+                                  ),
+                                }));
+                              }}
+                              className="w-16 rounded-lg border-2 border-emerald-300/80 bg-white px-1.5 py-0.5 text-xs font-mono-tabular text-right font-bold focus:outline-none focus:border-emerald-500"
+                            />
+                          </div>
+                        </div>
+                        <input
+                          type="range"
+                          data-testid="hw-row-height-slider"
+                          min={28}
+                          max={96}
+                          step={1}
+                          disabled={!selectedKeyRow}
+                          value={currentRowHeight}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            if (!selectedKeyRow) return;
+                            mutateLayout((l) => ({
+                              ...l,
+                              rows: l.rows.map((r) =>
+                                r.id === selectedKeyRow.id ? { ...r, heightPx: val } : r
+                              ),
+                            }));
+                          }}
+                          className="w-full accent-emerald-600 cursor-pointer"
+                        />
+                      </div>
+
+                      {/* Row Width (%) */}
+                      <div className="rounded-xl bg-white border border-emerald-200/75 p-2 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-800">Row Width (%)</span>
+                          <div className="flex items-center gap-1">
+                            {currentRowWidth < 100 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!selectedKeyRow) return;
+                                  mutateLayout((l) => ({
+                                    ...l,
+                                    rows: l.rows.map((r) =>
+                                      r.id === selectedKeyRow.id ? { ...r, widthPercent: 100 } : r
+                                    ),
+                                  }));
+                                }}
+                                className="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-600 cursor-pointer"
+                              >
+                                100%
+                              </button>
+                            )}
+                            <input
+                              type="number"
+                              data-testid="hw-row-width-input"
+                              min={50}
+                              max={100}
+                              step={1}
+                              disabled={!selectedKeyRow}
+                              value={currentRowWidth}
+                              onChange={(e) => {
+                                const val = Math.max(
+                                  50,
+                                  Math.min(100, Number(e.target.value) || 100)
+                                );
+                                if (!selectedKeyRow) return;
+                                mutateLayout((l) => ({
+                                  ...l,
+                                  rows: l.rows.map((r) =>
+                                    r.id === selectedKeyRow.id ? { ...r, widthPercent: val } : r
+                                  ),
+                                }));
+                              }}
+                              className="w-16 rounded-lg border-2 border-emerald-300/80 bg-white px-1.5 py-0.5 text-xs font-mono-tabular text-right font-bold focus:outline-none focus:border-emerald-500"
+                            />
+                          </div>
+                        </div>
+                        <input
+                          type="range"
+                          data-testid="hw-row-width-slider"
+                          min={50}
+                          max={100}
+                          step={1}
+                          disabled={!selectedKeyRow}
+                          value={currentRowWidth}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            if (!selectedKeyRow) return;
+                            mutateLayout((l) => ({
+                              ...l,
+                              rows: l.rows.map((r) =>
+                                r.id === selectedKeyRow.id ? { ...r, widthPercent: val } : r
+                              ),
+                            }));
+                          }}
+                          className="w-full accent-emerald-600 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 2. Selected Key(s) Multi-Select + Key Height & Key Weight / Width */}
+                  <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/35 p-2 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-xs font-extrabold text-indigo-950">
+                          Selected Key(s)
+                        </span>
+                        <span
+                          data-testid="hw-selected-keys-count"
+                          className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200"
+                        >
+                          {effectiveTargetKeyIds.length} selected
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1 flex-wrap">
+                        <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setKeyPickerScope('row')}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${
+                              keyPickerScope === 'row'
+                                ? 'bg-white text-indigo-900 shadow-2xs'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            This Row
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setKeyPickerScope('all')}
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${
+                              keyPickerScope === 'all'
+                                ? 'bg-white text-indigo-900 shadow-2xs'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            All Rows
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="hw-select-row-keys-btn"
+                          onClick={() => {
+                            if (!selectedKeyRow) return;
+                            setMultiSelectedKeyIds(selectedKeyRow.keys.map((k) => k.id));
+                          }}
+                          className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-50 text-[10px] font-bold text-indigo-800 cursor-pointer"
+                        >
+                          Select Row
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="hw-select-all-keys-btn"
+                          onClick={() => {
+                            setMultiSelectedKeyIds(
+                              editingLayout.rows.flatMap((r) => r.keys.map((k) => k.id))
+                            );
+                          }}
+                          className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-50 text-[10px] font-bold text-indigo-800 cursor-pointer"
+                        >
+                          Select All
+                        </button>
+                        {validMultiKeyIds.length > 0 && (
+                          <button
+                            type="button"
+                            data-testid="hw-clear-keys-btn"
+                            onClick={() => setMultiSelectedKeyIds([])}
+                            className="px-2 py-0.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 text-[10px] font-bold text-rose-700 cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Multi-select key chip strip */}
+                    <div
+                      data-testid="hw-multi-key-list"
+                      className="flex flex-wrap gap-1 max-h-28 overflow-y-auto p-1 rounded-lg bg-white/80 border border-indigo-100"
+                    >
+                      {selectableKeys.map(({ key, rowIndex }) => {
+                        const checked =
+                          validMultiKeyIds.length > 0
+                            ? validMultiKeyIds.includes(key.id)
+                            : key.id === selectedKey?.id;
+                        const label =
+                          key.label ||
+                          key.singlePress ||
+                          key.tapAction ||
+                          (key.role === 'space' ? 'Space' : '?');
+                        return (
+                          <button
+                            key={key.id}
+                            type="button"
+                            data-testid={`hw-key-chip-${key.id}`}
+                            aria-pressed={checked}
+                            onClick={() => {
+                              if (validMultiKeyIds.length === 0 && selectedKey && selectedKey.id !== key.id) {
+                                setMultiSelectedKeyIds([selectedKey.id, key.id]);
+                              } else {
+                                toggleMultiKeyId(key.id);
+                              }
+                            }}
+                            className={`px-2 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                              checked
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50'
+                            }`}
+                            title={`Row ${rowIndex + 1} · ${label}`}
+                          >
+                            {checked && <Check className="w-3 h-3 shrink-0" />}
+                            <span className="truncate max-w-[72px]">{label}</span>
+                            {keyPickerScope === 'all' && (
+                              <span
+                                className={`text-[9px] font-semibold ${
+                                  checked ? 'text-indigo-200' : 'text-slate-400'
+                                }`}
+                              >
+                                R{rowIndex + 1}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {/* Key Height (px) */}
+                      <div className="rounded-xl bg-white border border-indigo-200/80 p-2 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-800">Key Height (px)</span>
+                          <div className="flex items-center gap-1">
+                            {sampleKey?.heightPx !== undefined && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  mutateTargetKeys((k) => ({ ...k, heightPx: undefined }))
+                                }
+                                className="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-600 cursor-pointer"
+                              >
+                                Auto
+                              </button>
+                            )}
+                            <input
+                              type="number"
+                              data-testid="hw-key-height-input"
+                              min={24}
+                              max={110}
+                              step={1}
+                              disabled={effectiveTargetKeyIds.length === 0}
+                              value={sampleKeyHeight}
+                              onChange={(e) => {
+                                const val = Math.max(
+                                  24,
+                                  Math.min(110, Number(e.target.value) || sampleKeyHeight)
+                                );
+                                mutateTargetKeys((k) => ({ ...k, heightPx: val }));
+                              }}
+                              className="w-16 rounded-lg border-2 border-indigo-300/80 bg-white px-1.5 py-0.5 text-xs font-mono-tabular text-right font-bold focus:outline-none focus:border-indigo-500"
+                            />
+                          </div>
+                        </div>
+                        <input
+                          type="range"
+                          data-testid="hw-key-height-slider"
+                          min={24}
+                          max={110}
+                          step={1}
+                          disabled={effectiveTargetKeyIds.length === 0}
+                          value={sampleKeyHeight}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            mutateTargetKeys((k) => ({ ...k, heightPx: val }));
+                          }}
+                          className="w-full accent-indigo-600 cursor-pointer"
+                        />
+                      </div>
+
+                      {/* Key Weight / Width (Weight active by default, optional px mode) */}
+                      <div className="space-y-1.5">
+                        {/* Key Weight */}
+                        <div
+                          className={`rounded-xl p-2 space-y-1 transition-all ${
+                            isWeightWidth
+                              ? 'bg-white border border-blue-300 ring-1 ring-blue-400/20 shadow-2xs'
+                              : 'bg-slate-100/70 border border-slate-200/80 opacity-60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              disabled={effectiveTargetKeyIds.length === 0}
+                              onClick={() =>
+                                mutateTargetKeys((k) => ({
+                                  ...k,
+                                  width: k.width ?? 1,
+                                  widthPx: undefined,
+                                }))
+                              }
+                              className="flex items-center gap-1.5 text-left text-xs font-bold text-slate-800 cursor-pointer disabled:opacity-50"
+                            >
+                              <span
+                                className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                  isWeightWidth
+                                    ? 'border-blue-600 bg-blue-600'
+                                    : 'border-slate-400 bg-white'
+                                }`}
+                              >
+                                {isWeightWidth && (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                                )}
+                              </span>
+                              <span>Key Weight</span>
+                            </button>
+                            <div className="flex items-center gap-1">
+                              {isWeightWidth && sampleKeyWeight !== 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    mutateTargetKeys((k) => ({
+                                      ...k,
+                                      width: 1,
+                                      widthPx: undefined,
+                                    }))
+                                  }
+                                  className="px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-600 cursor-pointer"
+                                >
+                                  1.0
+                                </button>
+                              )}
+                              <input
+                                type="number"
+                                data-testid="hw-key-weight-input"
+                                min={0.4}
+                                max={6}
+                                step={0.05}
+                                disabled={effectiveTargetKeyIds.length === 0 || !isWeightWidth}
+                                value={sampleKeyWeight}
+                                onChange={(e) => {
+                                  const val = Math.max(
+                                    0.4,
+                                    Math.min(6, Number(e.target.value) || 1)
+                                  );
+                                  mutateTargetKeys((k) => ({
+                                    ...k,
+                                    width: val,
+                                    widthPx: undefined,
+                                  }));
+                                }}
+                                className="w-16 rounded-lg border-2 border-sky-300/80 bg-white px-1.5 py-0.5 text-xs font-mono-tabular text-right font-bold focus:outline-none focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-400"
+                              />
+                            </div>
+                          </div>
+                          <input
+                            type="range"
+                            data-testid="hw-key-weight-slider"
+                            min={0.4}
+                            max={6}
+                            step={0.05}
+                            disabled={effectiveTargetKeyIds.length === 0 || !isWeightWidth}
+                            value={sampleKeyWeight}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              mutateTargetKeys((k) => ({
+                                ...k,
+                                width: val,
+                                widthPx: undefined,
+                              }));
+                            }}
+                            className="w-full accent-blue-600 cursor-pointer disabled:cursor-not-allowed"
+                          />
+                        </div>
+
+                        {/* Key Width (px) */}
+                        <div
+                          className={`rounded-xl p-2 space-y-1 transition-all ${
+                            isPxWidth
+                              ? 'bg-white border border-teal-300 ring-1 ring-teal-400/20 shadow-2xs'
+                              : 'bg-slate-100/70 border border-slate-200/80 opacity-60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              disabled={effectiveTargetKeyIds.length === 0}
+                              onClick={() =>
+                                mutateTargetKeys((k) => ({
+                                  ...k,
+                                  widthPx:
+                                    k.widthPx ??
+                                    Math.max(20, Math.min(240, Math.round((k.width ?? 1) * 36))),
+                                }))
+                              }
+                              className="flex items-center gap-1.5 text-left text-xs font-bold text-slate-800 cursor-pointer disabled:opacity-50"
+                            >
+                              <span
+                                className={`w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                  isPxWidth
+                                    ? 'border-teal-600 bg-teal-600'
+                                    : 'border-slate-400 bg-white'
+                                }`}
+                              >
+                                {isPxWidth && (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                                )}
+                              </span>
+                              <span>Key Width (px)</span>
+                            </button>
+                            <input
+                              type="number"
+                              data-testid="hw-key-width-px-input"
+                              min={20}
+                              max={240}
+                              step={1}
+                              disabled={effectiveTargetKeyIds.length === 0 || !isPxWidth}
+                              value={sampleKeyWidthPx}
+                              onChange={(e) => {
+                                const val = Math.max(
+                                  20,
+                                  Math.min(240, Number(e.target.value) || 36)
+                                );
+                                mutateTargetKeys((k) => ({ ...k, widthPx: val }));
+                              }}
+                              className="w-16 rounded-lg border-2 border-teal-300/80 bg-white px-1.5 py-0.5 text-xs font-mono-tabular text-right font-bold focus:outline-none focus:border-teal-500 disabled:bg-slate-100 disabled:text-slate-400"
+                            />
+                          </div>
+                          <input
+                            type="range"
+                            data-testid="hw-key-width-px-slider"
+                            min={20}
+                            max={240}
+                            step={1}
+                            disabled={effectiveTargetKeyIds.length === 0 || !isPxWidth}
+                            value={sampleKeyWidthPx}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              mutateTargetKeys((k) => ({ ...k, widthPx: val }));
+                            }}
+                            className="w-full accent-teal-600 cursor-pointer disabled:cursor-not-allowed"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
         </div>
       </div>
 
