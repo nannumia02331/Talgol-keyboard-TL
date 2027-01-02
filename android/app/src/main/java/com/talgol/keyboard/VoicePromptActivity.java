@@ -12,6 +12,7 @@ public class VoicePromptActivity extends Activity {
 
     public static final String EXTRA_LANG = "lang";
     public static final String EXTRA_LAUNCH_SPEECH_UI = "launch_speech_ui";
+    public static final String EXTRA_PREFER_OFFLINE = "prefer_offline";
     private static final int REQ_RECORD_AUDIO = 2001;
     private static final int REQ_RECOGNIZE_SPEECH = 2002;
 
@@ -28,6 +29,7 @@ public class VoicePromptActivity extends Activity {
 
     private String langTag = "bn-BD";
     private boolean launchSpeechUi = true;
+    private boolean preferOffline = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,6 +40,7 @@ public class VoicePromptActivity extends Activity {
             String l = intent.getStringExtra(EXTRA_LANG);
             if (l != null && !l.isEmpty()) langTag = l;
             launchSpeechUi = intent.getBooleanExtra(EXTRA_LAUNCH_SPEECH_UI, true);
+            preferOffline = intent.getBooleanExtra(EXTRA_PREFER_OFFLINE, false);
         }
 
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -75,15 +78,24 @@ public class VoicePromptActivity extends Activity {
         speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, langTag);
         speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, langTag);
+        speechIntent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        speechIntent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false);
+        if (preferOffline) {
+            speechIntent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        }
         speechIntent.putExtra(RecognizerIntent.EXTRA_PROMPT,
-                "bn-BD".equals(langTag) ? "বাংলায় কথা বলুন..." : "Speak now...");
+                langTag.startsWith("bn") ? "বাংলায় কথা বলুন..." : "Speak now...");
         speechIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
 
         try {
             startActivityForResult(speechIntent, REQ_RECOGNIZE_SPEECH);
         } catch (Exception e) {
             if (activeCallback != null) {
-                activeCallback.onError("ভয়েস টাইপিং সেবা চালু করা যায়নি");
+                activeCallback.onError(
+                        preferOffline
+                                ? "অফলাইন ভয়েস সেবা চালু করা যায়নি। Google Settings থেকে অফলাইন ভাষা প্যাক ডাউনলোড করুন।"
+                                : "ভয়েস টাইপিং সেবা চালু করা যায়নি"
+                );
             }
             finishCleanly();
         }

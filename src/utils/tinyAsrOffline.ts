@@ -461,3 +461,69 @@ export function shouldUseTinyAsrOffline(
   if (!isOnline && config.autoFallbackOffline) return true;
   return config.enabled;
 }
+
+export type VoiceStartMode =
+  | 'native_offline'
+  | 'native_online'
+  | 'web_speech'
+  | 'offline_no_native'
+  | 'offline_no_pack';
+
+export interface VoiceStartPlan {
+  mode: VoiceStartMode;
+  targetLang: string;
+  tier?: TinyAsrPackTier;
+  preferOffline: boolean;
+}
+
+export function resolveVoiceStartPlan(params: {
+  tinyAsrConfig: TinyAsrConfig | undefined;
+  requestedLang: string;
+  isOnline: boolean;
+  isAndroidApk: boolean;
+}): VoiceStartPlan {
+  const { tinyAsrConfig, requestedLang, isOnline, isAndroidApk } = params;
+  const activePack =
+    tinyAsrConfig?.installedPacks?.[tinyAsrConfig.activeLanguage] ??
+    tinyAsrConfig?.installedPacks?.[requestedLang as TinyAsrLanguageId];
+  const useTinyAsr = shouldUseTinyAsrOffline(tinyAsrConfig, requestedLang, isOnline);
+  const targetLang =
+    useTinyAsr && activePack
+      ? tinyAsrConfig?.activeLanguage ?? requestedLang
+      : requestedLang;
+
+  // Inside the Android APK, always route through NativeVoiceRecognizer so
+  // offline mode uses API 31+ on-device recognizer / EXTRA_PREFER_OFFLINE.
+  if (isAndroidApk) {
+    if (!isOnline || (useTinyAsr && Boolean(activePack))) {
+      return {
+        mode: 'native_offline',
+        targetLang,
+        tier: activePack?.tier ?? 'fast',
+        preferOffline: true,
+      };
+    }
+    return {
+      mode: 'native_online',
+      targetLang: requestedLang,
+      preferOffline: false,
+    };
+  }
+
+  // Standard web browsers cannot run Android native SpeechRecognizer offline.
+  if (!isOnline) {
+    return {
+      mode: activePack ? 'offline_no_native' : 'offline_no_pack',
+      targetLang,
+      tier: activePack?.tier,
+      preferOffline: true,
+    };
+  }
+
+  return {
+    mode: 'web_speech',
+    targetLang: requestedLang,
+    preferOffline: false,
+  };
+}
+

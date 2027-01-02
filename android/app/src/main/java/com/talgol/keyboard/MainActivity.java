@@ -725,6 +725,25 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean startOfflineVoiceRecognition(String lang, String tier) {
+            if (voiceRecognizer == null) return false;
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
+                    webView.evaluateJavascript(
+                            "window.__talgolVoiceError && window.__talgolVoiceError('মাইক্রোফোন অনুমতি দিয়ে আবার ট্যাপ করুন');",
+                            null
+                    );
+                    return;
+                }
+                if (voiceRecognizer != null) {
+                    voiceRecognizer.startOffline(lang, tier);
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
         public void stopVoiceRecognition() {
             if (voiceRecognizer != null) {
                 voiceRecognizer.stop();

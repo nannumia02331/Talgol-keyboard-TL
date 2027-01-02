@@ -9,6 +9,7 @@ import {
   isTierDownloaded,
   mergeTinyAsrConfig,
   recordInstalledPackTier,
+  resolveVoiceStartPlan,
   shouldUseTinyAsrOffline,
   switchInstalledPackTier,
   TINY_ASR_LANGUAGE_PACKS,
@@ -98,3 +99,69 @@ test('mergeAiVoiceHubConfig preserves tinyAsr config and Fast/Full switching wor
   assert.equal(hubMerged.tinyAsr?.installedPacks['bn-BD']?.tier, 'fast');
   assert.equal(isTierDownloaded(hubMerged.tinyAsr?.installedPacks['bn-BD'], 'full'), true);
 });
+
+test('resolveVoiceStartPlan routes Android APK offline and tinyASR cleanly without browser lockouts', () => {
+  const withPack = mergeTinyAsrConfig({
+    enabled: true,
+    activeLanguage: 'bn-BD',
+    installedPacks: {
+      'bn-BD': {
+        langId: 'bn-BD',
+        tier: 'full',
+        installedAt: 1000,
+        bytesDownloaded: 41_000_000,
+        fileCount: 4,
+        modelName: 'tinyASR',
+      },
+    },
+  });
+
+  // APK offline WITHOUT tinyASR pack still uses native offline SpeechRecognizer
+  const apkOfflineNoPack = resolveVoiceStartPlan({
+    tinyAsrConfig: DEFAULT_TINY_ASR_CONFIG,
+    requestedLang: 'bn-BD',
+    isOnline: false,
+    isAndroidApk: true,
+  });
+  assert.equal(apkOfflineNoPack.mode, 'native_offline');
+  assert.equal(apkOfflineNoPack.preferOffline, true);
+
+  // APK online WITH tinyASR enabled prefers native offline with chosen tier
+  const apkOnlineTinyAsr = resolveVoiceStartPlan({
+    tinyAsrConfig: withPack,
+    requestedLang: 'bn-BD',
+    isOnline: true,
+    isAndroidApk: true,
+  });
+  assert.equal(apkOnlineTinyAsr.mode, 'native_offline');
+  assert.equal(apkOnlineTinyAsr.tier, 'full');
+  assert.equal(apkOnlineTinyAsr.preferOffline, true);
+
+  // APK online WITHOUT tinyASR uses standard native online
+  const apkOnlineStandard = resolveVoiceStartPlan({
+    tinyAsrConfig: DEFAULT_TINY_ASR_CONFIG,
+    requestedLang: 'bn-BD',
+    isOnline: true,
+    isAndroidApk: true,
+  });
+  assert.equal(apkOnlineStandard.mode, 'native_online');
+  assert.equal(apkOnlineStandard.preferOffline, false);
+
+  // Web browser offline gives honest status instead of silent failure
+  const webOfflineWithPack = resolveVoiceStartPlan({
+    tinyAsrConfig: withPack,
+    requestedLang: 'bn-BD',
+    isOnline: false,
+    isAndroidApk: false,
+  });
+  assert.equal(webOfflineWithPack.mode, 'offline_no_native');
+
+  const webOfflineNoPack = resolveVoiceStartPlan({
+    tinyAsrConfig: DEFAULT_TINY_ASR_CONFIG,
+    requestedLang: 'bn-BD',
+    isOnline: false,
+    isAndroidApk: false,
+  });
+  assert.equal(webOfflineNoPack.mode, 'offline_no_pack');
+});
+

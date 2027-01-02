@@ -12,6 +12,7 @@ export interface TalGolNativeBridge {
   getPackageVersion?: () => string;
   consumePendingOpenTab?: () => string;
   startVoiceRecognition?: (lang: string) => void;
+  startOfflineVoiceRecognition?: (lang: string, tier?: string) => boolean;
   stopVoiceRecognition?: () => void;
   hasMainStoragePermission?: () => boolean;
   ensureTalGolFoldersExist?: () => void;
@@ -42,6 +43,7 @@ export interface TalGolIMEConnectionBridge {
   getSavedConfig?: () => string;
   syncConfig?: (jsonConfig: string) => void;
   startVoiceRecognition?: (lang: string) => void;
+  startOfflineVoiceRecognition?: (lang: string, tier?: string) => boolean;
   stopVoiceRecognition?: () => void;
   deleteVoiceChunks?: (chunksJson: string) => number;
   getTextBeforeCursor?: (maxChars: number) => string;
@@ -207,8 +209,35 @@ export function syncConfigToNativeAndroid(
   }
 }
 
-export function startNativeAndroidVoice(lang: string): boolean {
+export function startNativeAndroidVoice(
+  lang: string,
+  options?: { preferOffline?: boolean; tier?: string }
+): boolean {
   if (typeof window === 'undefined') return false;
+  const preferOffline = Boolean(options?.preferOffline);
+  const tier = options?.tier ?? 'fast';
+
+  if (preferOffline) {
+    if (window.TalGolIMEConnection?.startOfflineVoiceRecognition) {
+      try {
+        if (window.TalGolIMEConnection.startOfflineVoiceRecognition(lang, tier)) {
+          return true;
+        }
+      } catch {
+        // fall through to standard bridge
+      }
+    }
+    if (window.TalGolNativeIME?.startOfflineVoiceRecognition) {
+      try {
+        if (window.TalGolNativeIME.startOfflineVoiceRecognition(lang, tier)) {
+          return true;
+        }
+      } catch {
+        // fall through to standard bridge
+      }
+    }
+  }
+
   if (window.TalGolIMEConnection?.startVoiceRecognition) {
     window.TalGolIMEConnection.startVoiceRecognition(lang);
     return true;

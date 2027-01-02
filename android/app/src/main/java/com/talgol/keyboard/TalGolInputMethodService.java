@@ -970,6 +970,13 @@ public class TalGolInputMethodService extends InputMethodService {
         }
 
         @JavascriptInterface
+        public boolean startOfflineVoiceRecognition(String lang, String tier) {
+            if (voiceRecognizer == null) return false;
+            voiceRecognizer.startOffline(lang, tier);
+            return true;
+        }
+
+        @JavascriptInterface
         public void stopVoiceRecognition() {
             if (voiceRecognizer != null) {
                 voiceRecognizer.stop();

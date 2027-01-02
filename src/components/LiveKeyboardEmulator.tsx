@@ -143,7 +143,7 @@ import {
   formatCalculatorInput,
 } from '../utils/calculatorLogic';
 import { applySmartVoiceFormatting, mergeAiVoiceHubConfig } from '../utils/aiVoiceHub';
-import { shouldUseTinyAsrOffline } from '../utils/tinyAsrOffline';
+import { resolveVoiceStartPlan } from '../utils/tinyAsrOffline';
 import { getBoard3DTransform, getKeycap3DVisualPatch } from '../utils/keycap3DEffects';
 import { setActiveAiServerBaseUrl } from '../utils/aiClient';
 import { AiTypingTarget, TalGolAiStudioPanel } from './TalGolAiStudioPanel';
@@ -2818,50 +2818,43 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
 
     const tinyAsrCfg = state.settings.aiVoiceHub?.tinyAsr;
     const isOffline = typeof navigator !== 'undefined' ? navigator.onLine === false : false;
-    const useTinyAsr = shouldUseTinyAsrOffline(
-      tinyAsrCfg,
-      state.settings.voiceLang,
-      !isOffline
-    );
-    const activeOfflinePack =
-      tinyAsrCfg?.installedPacks?.[tinyAsrCfg.activeLanguage] ??
-      tinyAsrCfg?.installedPacks?.[state.settings.voiceLang as 'bn-BD' | 'en-US'];
+    const isApk = Boolean(window.TalGolNativeIME || window.TalGolIMEConnection);
+    const plan = resolveVoiceStartPlan({
+      tinyAsrConfig: tinyAsrCfg,
+      requestedLang: state.settings.voiceLang,
+      isOnline: !isOffline,
+      isAndroidApk: isApk,
+    });
 
-    // 1. Optional native tinyASR offline recognizer bridge (APK builds with tinyASR runtime)
-    if (useTinyAsr && activeOfflinePack) {
-      const targetLang = tinyAsrCfg?.activeLanguage ?? state.settings.voiceLang;
-      const nativeBridge = (
-        window as unknown as {
-          TalGolAndroid?: {
-            startOfflineVoiceRecognition?: (lang: string, tier: string) => boolean;
-          };
-        }
-      ).TalGolAndroid;
-      if (typeof nativeBridge?.startOfflineVoiceRecognition === 'function') {
-        try {
-          if (nativeBridge.startOfflineVoiceRecognition(targetLang, activeOfflinePack.tier)) {
-            return;
-          }
-        } catch {
-          // Fall through to honest status message or standard bridge
-        }
-      }
-      if (isOffline) {
-        setIsListening(false);
-        setVoiceError(
-          `tinyASR অফলাইন (${targetLang}) মডেল প্রস্তুত আছে। এই ব্রাউজারে নেটিভ অফলাইন ইঞ্জিন পাওয়া যায়নি—অনলাইনে বা TalGol APK-তে ব্যবহার করুন।`
-        );
+    // 1. Native Android APK SpeechRecognizer bridge (real TalGolIMEConnection / TalGolNativeIME)
+    if (plan.mode === 'native_offline' || plan.mode === 'native_online') {
+      if (
+        startNativeAndroidVoice(plan.targetLang, {
+          preferOffline: plan.preferOffline,
+          tier: plan.tier,
+        })
+      ) {
         return;
       }
-    } else if (isOffline && !activeOfflinePack) {
+    }
+
+    if (plan.mode === 'offline_no_native') {
       setIsListening(false);
       setVoiceError(
-        'অফলাইন ভয়েস টাইপিংয়ের জন্য AI & Voice ট্যাব থেকে tinyASR ভাষা ফাইল ডাউনলোড করুন।'
+        `অফলাইন ভয়েস (${plan.targetLang}) এই ব্রাউজারে চলে না। TalGol APK ব্যবহার করুন অথবা ইন্টারনেট চালু করুন।`
       );
       return;
     }
 
-    // 2. Native Android APK SpeechRecognizer bridge (works reliably in WebView & IME)
+    if (plan.mode === 'offline_no_pack') {
+      setIsListening(false);
+      setVoiceError(
+        'অফলাইন ভয়েস টাইপিংয়ের জন্য ইন্টারনেট চালু করুন অথবা TalGol APK-তে Google Offline Speech Recognition প্যাক ডাউনলোড করুন।'
+      );
+      return;
+    }
+
+    // 2. Fallback native bridge check if available
     if (startNativeAndroidVoice(state.settings.voiceLang)) {
       return;
     }
