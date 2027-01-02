@@ -7,7 +7,6 @@ import {
   Fish,
   ImageIcon,
   Layers,
-  Maximize2,
   Minimize2,
   Move,
   Music2,
@@ -27,7 +26,6 @@ import {
   DEFAULT_TOOLBAR_OUTLINE_CONFIG,
 } from '../../data/defaultData';
 import {
-  Effect3DType,
   EffectSettings,
   KeyboardTopShape,
   KeyImageScaleType,
@@ -97,7 +95,6 @@ type EffectTabSectionId =
   | 'press_fx'
   | 'top_shape'
   | 'toolbar_outline'
-  | 'effect_3d'
   | 'popup';
 
 const POPUP_POSITION_OPTIONS: Array<{
@@ -247,7 +244,6 @@ export const EffectTab: React.FC<EffectTabProps> = memo(({
     press_fx: false,
     top_shape: false,
     toolbar_outline: false,
-    effect_3d: false,
     popup: false,
   });
   const [testPopupActive, setTestPopupActive] = useState<boolean>(true);
@@ -449,7 +445,6 @@ export const EffectTab: React.FC<EffectTabProps> = memo(({
             { id: 'sug_bar', label: '🎨 Sug Bar' },
             { id: 'top_shape', label: '🧩 Top Shape' },
             { id: 'toolbar_outline', label: '🌈 Toolbar Glow' },
-            { id: 'effect_3d', label: '🧊 3D' },
             { id: 'popup', label: '💬 Popup' },
           ] as Array<{ id: EffectTabSectionId; label: string }>
         ).map((item) => {
@@ -2020,105 +2015,6 @@ export const EffectTab: React.FC<EffectTabProps> = memo(({
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* 5. 3D Keycap & Perspective Effects Accordion */}
-      <div className="bg-amber-50/45 border border-amber-200 rounded-2xl shadow-xs overflow-hidden transition-all">
-        <button
-          type="button"
-          onClick={() => toggleSection('effect_3d')}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-amber-50/90 to-white hover:bg-amber-50 transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-              <Maximize2 className="w-5 h-5" />
-            </div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                3D Keycap &amp; Perspective Effects
-              </h2>
-              <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 text-[10px] font-bold">
-                {effectiveEffect.effect3d ?? 'tactile_keycap'}
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 border border-amber-200/80 text-amber-800 text-[11px] font-semibold shrink-0">
-            <span>{openSections.effect_3d ? 'Hide' : 'Show'}</span>
-            {openSections.effect_3d ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </div>
-        </button>
-
-        {openSections.effect_3d && (
-          <div className="p-4 sm:p-6 border-t border-amber-100 bg-white/75 space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {(
-                [
-                  { id: 'none', title: 'Flat 2D', desc: 'Clean planar keys' },
-                  { id: 'tactile_keycap', title: '3D Tactile Keycap', desc: 'Physical raised bottom lip' },
-                  { id: 'tilt_perspective', title: '3D Perspective Tilt', desc: 'Tilted keyboard plane' },
-                  { id: 'floating_elevate', title: '3D Floating Lift', desc: 'Keys rise & cast deep shadow' },
-                  { id: 'isometric_block', title: 'Isometric 3D Block', desc: 'Sculpted side-wall extrusion' },
-                  { id: 'flip_card', title: '3D Card Flip', desc: 'Rotational depth snap' },
-                  { id: 'convex_cushion', title: '3D Convex Cushion', desc: 'Puffed glossy pillow keycap' },
-                  { id: 'concave_dish', title: '3D Sculpted Dish', desc: 'Ergonomic inward dish keycap' },
-                  { id: 'neon_bevel_3d', title: '3D Neon Bevel', desc: 'Luminous 3D accent bevel' },
-                  { id: 'layered_deck_3d', title: '3D Layered Deck', desc: 'Multi-step pedestal shadow' },
-                  { id: 'tilted_stadium_3d', title: '3D Stadium Curve', desc: 'Deep angled amphitheater plane' },
-                  { id: 'arcade_plunger_3d', title: '3D Arcade Plunger', desc: 'Extra-tall chunky push cap' },
-                ] as Array<{ id: Effect3DType; title: string; desc: string }>
-              ).map((item) => {
-                const active = (effectiveEffect.effect3d ?? 'tactile_keycap') === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => updateEffect({ effect3d: item.id })}
-                    className={`text-left p-3.5 rounded-xl border transition-all ${
-                      active
-                        ? 'border-amber-600 bg-amber-50/70 shadow-xs ring-1 ring-amber-500'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <div className="text-xs font-bold text-slate-900">{item.title}</div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
-              <label className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1">
-                <div className="flex justify-between text-xs font-semibold text-slate-800">
-                  <span>3D Keycap Depth</span>
-                  <span className="font-mono-tabular text-amber-700">{effectiveEffect.depth3dPx ?? 4} px</span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={12}
-                  value={effectiveEffect.depth3dPx ?? 4}
-                  onChange={(e) => updateEffect({ depth3dPx: Number(e.target.value) })}
-                  className="w-full accent-amber-600"
-                />
-              </label>
-
-              <label className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1">
-                <div className="flex justify-between text-xs font-semibold text-slate-800">
-                  <span>3D Perspective Distance</span>
-                  <span className="font-mono-tabular text-amber-700">{effectiveEffect.perspective3dPx ?? 750} px</span>
-                </div>
-                <input
-                  type="range"
-                  min={350}
-                  max={1400}
-                  step={50}
-                  value={effectiveEffect.perspective3dPx ?? 750}
-                  onChange={(e) => updateEffect({ perspective3dPx: Number(e.target.value) })}
-                  className="w-full accent-amber-600"
-                />
-              </label>
             </div>
           </div>
         )}

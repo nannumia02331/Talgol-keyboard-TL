@@ -143,6 +143,7 @@ import {
   formatCalculatorInput,
 } from '../utils/calculatorLogic';
 import { applySmartVoiceFormatting, mergeAiVoiceHubConfig } from '../utils/aiVoiceHub';
+import { shouldUseTinyAsrOffline } from '../utils/tinyAsrOffline';
 import { setActiveAiServerBaseUrl } from '../utils/aiClient';
 import { AiTypingTarget, TalGolAiStudioPanel } from './TalGolAiStudioPanel';
 import { AiActionDialog, AiChatDialog } from './AiActionDialog';
@@ -2814,12 +2815,57 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
     setVoiceInterim('');
     setIsListening(true);
 
-    // 1. Native Android APK SpeechRecognizer bridge (works reliably in WebView & IME)
+    const tinyAsrCfg = state.settings.aiVoiceHub?.tinyAsr;
+    const isOffline = typeof navigator !== 'undefined' ? navigator.onLine === false : false;
+    const useTinyAsr = shouldUseTinyAsrOffline(
+      tinyAsrCfg,
+      state.settings.voiceLang,
+      !isOffline
+    );
+    const activeOfflinePack =
+      tinyAsrCfg?.installedPacks?.[tinyAsrCfg.activeLanguage] ??
+      tinyAsrCfg?.installedPacks?.[state.settings.voiceLang as 'bn-BD' | 'en-US'];
+
+    // 1. Optional native tinyASR offline recognizer bridge (APK builds with tinyASR runtime)
+    if (useTinyAsr && activeOfflinePack) {
+      const targetLang = tinyAsrCfg?.activeLanguage ?? state.settings.voiceLang;
+      const nativeBridge = (
+        window as unknown as {
+          TalGolAndroid?: {
+            startOfflineVoiceRecognition?: (lang: string, tier: string) => boolean;
+          };
+        }
+      ).TalGolAndroid;
+      if (typeof nativeBridge?.startOfflineVoiceRecognition === 'function') {
+        try {
+          if (nativeBridge.startOfflineVoiceRecognition(targetLang, activeOfflinePack.tier)) {
+            return;
+          }
+        } catch {
+          // Fall through to honest status message or standard bridge
+        }
+      }
+      if (isOffline) {
+        setIsListening(false);
+        setVoiceError(
+          `tinyASR অফলাইন (${targetLang}) মডেল প্রস্তুত আছে। এই ব্রাউজারে নেটিভ অফলাইন ইঞ্জিন পাওয়া যায়নি—অনলাইনে বা TalGol APK-তে ব্যবহার করুন।`
+        );
+        return;
+      }
+    } else if (isOffline && !activeOfflinePack) {
+      setIsListening(false);
+      setVoiceError(
+        'অফলাইন ভয়েস টাইপিংয়ের জন্য AI & Voice ট্যাব থেকে tinyASR ভাষা ফাইল ডাউনলোড করুন।'
+      );
+      return;
+    }
+
+    // 2. Native Android APK SpeechRecognizer bridge (works reliably in WebView & IME)
     if (startNativeAndroidVoice(state.settings.voiceLang)) {
       return;
     }
 
-    // 2. Web Speech API in modern browsers
+    // 3. Web Speech API in modern browsers
     const w = window as unknown as {
       SpeechRecognition?: new () => SpeechRecognitionInstance;
       webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
@@ -2900,6 +2946,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
     state.settings.voiceLang,
     state.settings.aiVoiceHub?.smartFormatting,
     state.settings.aiVoiceHub?.voiceLanguage,
+    state.settings.aiVoiceHub?.tinyAsr,
   ]);
 
   const eraseVoiceTypedText = useCallback(() => {

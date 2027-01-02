@@ -13,6 +13,7 @@ import { fileToDataUrl } from '../../utils/storage';
 interface TransitionSettingsSectionProps {
   state: TalGolState;
   onUpdateState: (updater: (prev: TalGolState) => TalGolState) => void;
+  showSubtexts?: boolean;
 }
 
 const KEYBOARD_SHOW_OPTIONS: Array<{
@@ -79,6 +80,7 @@ const TRANSITION_SOUND_OPTIONS: Array<{ id: TransitionSoundType; label: string }
 export const TransitionSettingsSection: React.FC<TransitionSettingsSectionProps> = ({
   state,
   onUpdateState,
+  showSubtexts = false,
 }) => {
   const { settings, sound } = state;
   const showTransition = settings.keyboardShowTransition ?? 'spring_rise';
@@ -145,13 +147,20 @@ export const TransitionSettingsSection: React.FC<TransitionSettingsSectionProps>
         onClick={() => setIsOpen((v) => !v)}
         className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-violet-50/90 to-white hover:bg-violet-50 transition-colors"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 text-white flex items-center justify-center shrink-0 shadow-sm">
             <Sparkles className="w-5 h-5" />
           </div>
-          <h2 className="text-sm sm:text-base font-bold text-slate-900">
-            Keyboard Transitions &amp; Transition Sound
-          </h2>
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-bold text-slate-900">
+              Keyboard Transitions &amp; Transition Sound
+            </h2>
+            {showSubtexts && (
+              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                কিবোর্ড খোলা ও লেআউট পরিবর্তনের অ্যানিমেশন ও সাউন্ড নির্ধারণ করুন
+              </p>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 border border-violet-200/80 text-violet-800 text-[11px] font-semibold shrink-0">
           <span>{isOpen ? 'Hide' : 'Show'}</span>

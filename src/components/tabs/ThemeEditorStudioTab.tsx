@@ -72,6 +72,7 @@ import { downloadJsonFile, fileToDataUrl } from '../../utils/storage';
 import { ThemeBackgroundLayer } from '../ThemeBackgroundLayer';
 import { getThemeVariantKeyOverride } from '../ThemeVariantRenderers';
 import { KeyShapeAndPopupSection } from './KeyShapeAndPopupSection';
+import { Keycap3DEffectsSection } from './Keycap3DEffectsSection';
 import {
   applyThemeToScope,
   importThemesWithScope,
@@ -1605,6 +1606,9 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
             />
           )}
         </div>
+
+        {/* 3D Keycap & Perspective Effects (moved below কী-গুলোর শেপ) */}
+        <Keycap3DEffectsSection state={state} onUpdateState={onUpdateState} />
 
         {/* 2. Interactive Per-Key Independent Styling & Modern Key Design */}
         <div className="space-y-2.5 pt-2.5 border-t border-teal-200/60">

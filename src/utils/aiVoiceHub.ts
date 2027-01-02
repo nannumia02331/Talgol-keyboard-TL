@@ -6,9 +6,12 @@ import {
   sanitizeFreeGeminiModel,
 } from '../shared/aiPrompts';
 
+import type { TinyAsrConfig } from './tinyAsrOffline';
+
 export type VoiceEngineId =
   | 'google_system'
   | 'web_streaming'
+  | 'tinyasr_offline'
   | 'gemini_voice'
   | 'groq_whisper'
   | 'sarvam_ai'
@@ -48,6 +51,7 @@ export interface AiVoiceHubConfig {
   defaultChatModel?: string;
   enabledChatProviders?: AiChatProviderId[];
   serverBaseUrl?: string;
+  tinyAsr?: TinyAsrConfig;
   actionProviders: AiProviderChainItem[];
   voiceProviders: AiProviderChainItem[];
 }
@@ -83,6 +87,14 @@ export const VOICE_ENGINE_OPTIONS: VoiceEngineMeta[] = [
     description: 'ব্রাউজারে রিয়েল-টাইম শব্দে শব্দে বাংলা ও ইংরেজি ট্রান্সক্রিপশন',
     supportsStreaming: true,
     badgeColor: '#06B6D4',
+  },
+  {
+    id: 'tinyasr_offline',
+    name: 'tinyASR (অফলাইন ভয়েস)',
+    shortLabel: 'tinyASR অফলাইন',
+    description: 'ভাষা ফাইল ডাউনলোড করে ইন্টারনেট ছাড়াই অন-ডিভাইস ভয়েস টাইপিং',
+    supportsStreaming: true,
+    badgeColor: '#16A34A',
   },
   {
     id: 'gemini_voice',

@@ -1529,6 +1529,7 @@ export interface AppSettings {
   smartUndoRedoEnabled?: boolean;
   volumeCursorEnabled?: boolean;
   smartVolumeCursorDuringAudio?: boolean;
+  showOptionSubtexts?: boolean;
 }
 
 export interface TextShortcut {

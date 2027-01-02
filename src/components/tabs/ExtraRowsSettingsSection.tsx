@@ -30,11 +30,13 @@ import { ThematicLongPressActionPicker } from '../ui/ThematicLongPressActionPick
 interface ExtraRowsSettingsSectionProps {
   state: TalGolState;
   onUpdateState: (updater: (prev: TalGolState) => TalGolState) => void;
+  showSubtexts?: boolean;
 }
 
 export const ExtraRowsSettingsSection: React.FC<ExtraRowsSettingsSectionProps> = ({
   state,
   onUpdateState,
+  showSubtexts = false,
 }) => {
   const { settings } = state;
   const numberKeys = settings.numberRowKeys ?? DEFAULT_NUMBER_ROW_KEYS;
@@ -174,13 +176,20 @@ export const ExtraRowsSettingsSection: React.FC<ExtraRowsSettingsSectionProps> =
         onClick={() => setIsOpen((v) => !v)}
         className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-emerald-50/90 to-white hover:bg-emerald-50 transition-colors"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
             <Hash className="w-5 h-5" />
           </div>
-          <h2 className="text-sm sm:text-base font-bold text-slate-900">
-            Add Extra Rows
-          </h2>
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-bold text-slate-900">
+              Add Extra Rows
+            </h2>
+            {showSubtexts && (
+              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                নাম্বার রো ও টেক্সট এডিটিং টুলস রো চালু, সাজানো ও কাস্টমাইজ করুন
+              </p>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 border border-emerald-200/80 text-emerald-800 text-[11px] font-semibold shrink-0">
           <span>{isOpen ? 'Hide' : 'Show'}</span>

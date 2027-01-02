@@ -62,6 +62,8 @@ import {
 interface SuggestionBarOrderAndEmojiSectionProps {
   state: TalGolState;
   onUpdateState: (updater: (prev: TalGolState) => TalGolState) => void;
+  onlyPart?: 'order' | 'emoji';
+  showSubtexts?: boolean;
 }
 
 const TOOL_META: Record<
@@ -219,7 +221,7 @@ const SAMPLE_EMOJIS = ['😀', '🥰', '🤣', '🥹', '🫶', '❤️', '🔥',
 
 export const SuggestionBarOrderAndEmojiSection: React.FC<
   SuggestionBarOrderAndEmojiSectionProps
-> = ({ state, onUpdateState }) => {
+> = ({ state, onUpdateState, onlyPart, showSubtexts = false }) => {
   const { settings } = state;
   const customFonts = state.customFonts ?? [];
   const customTools: CustomSuggestionToolItem[] = settings.customSuggestionTools ?? [];
@@ -479,19 +481,27 @@ export const SuggestionBarOrderAndEmojiSection: React.FC<
   return (
     <>
       {/* 1. Suggestion Bar Icon Ordering */}
+      {onlyPart !== 'emoji' && (
       <div className="bg-cyan-50/45 border border-cyan-200 rounded-2xl shadow-xs overflow-hidden transition-colors">
         <button
           type="button"
           onClick={() => setOrderOpen((v) => !v)}
           className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-cyan-50/90 to-white hover:bg-cyan-50 transition-colors"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
               <ListOrdered className="w-5 h-5" />
             </div>
-            <h2 className="text-sm sm:text-base font-bold text-slate-900">
-              Suggestion Bar Icon Order
-            </h2>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                Suggestion Bar Icon Order
+              </h2>
+              {showSubtexts && (
+                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                  সাজেশন বারের টুল আইকনগুলোর ক্রম বদলান, লুকান বা নতুন টুল যোগ করুন
+                </p>
+              )}
+            </div>
           </div>
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 border border-cyan-200/80 text-cyan-800 text-[11px] font-semibold shrink-0">
             <span>{orderOpen ? 'Hide' : 'Show'}</span>
@@ -681,21 +691,30 @@ export const SuggestionBarOrderAndEmojiSection: React.FC<
           onConfirm={handleAddCustomTool}
         />
       </div>
+      )}
 
       {/* 2. Emoji Font Selector & Custom Font Importer */}
+      {onlyPart !== 'order' && (
       <div className="bg-fuchsia-50/45 border border-fuchsia-200 rounded-2xl shadow-xs overflow-hidden transition-colors">
         <button
           type="button"
           onClick={() => setEmojiFontOpen((v) => !v)}
           className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-fuchsia-50/90 to-white hover:bg-fuchsia-50 transition-colors"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-fuchsia-500 to-pink-600 text-white flex items-center justify-center shrink-0 shadow-sm">
               <Smile className="w-5 h-5" />
             </div>
-            <h2 className="text-sm sm:text-base font-bold text-slate-900">
-              Emoji Font &amp; Style
-            </h2>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                Emoji Font &amp; Style
+              </h2>
+              {showSubtexts && (
+                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                  কিবোর্ডের ইমোজির স্টাইল নির্বাচন করুন অথবা নিজস্ব ইমোজি ফন্ট যুক্ত করুন
+                </p>
+              )}
+            </div>
           </div>
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 border border-fuchsia-200/80 text-fuchsia-800 text-[11px] font-semibold shrink-0">
             <span>{emojiFontOpen ? 'Hide' : 'Show'}</span>
@@ -900,6 +919,7 @@ export const SuggestionBarOrderAndEmojiSection: React.FC<
           </div>
         )}
       </div>
+      )}
     </>
   );
 };

@@ -28,6 +28,7 @@ import { resolveLayoutTypeOption } from '../../utils/layoutStudioLogic';
 interface KeyboardGestureSectionProps {
   state: TalGolState;
   onUpdateState: (updater: (prev: TalGolState) => TalGolState) => void;
+  showSubtexts?: boolean;
 }
 
 const DIRECTION_META: Array<{
@@ -98,6 +99,7 @@ function hasAnyGestureSlot(b?: KeyGestureBinding): boolean {
 export const KeyboardGestureSection: React.FC<KeyboardGestureSectionProps> = ({
   state,
   onUpdateState,
+  showSubtexts = false,
 }) => {
   const { settings } = state;
   const enabled = settings.keyboardGesturesEnabled !== false;
@@ -196,17 +198,24 @@ export const KeyboardGestureSection: React.FC<KeyboardGestureSectionProps> = ({
         onClick={() => setIsOpen((v) => !v)}
         className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-orange-50/90 to-white hover:bg-orange-50 transition-colors"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm">
             <Hand className="w-5 h-5" />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm sm:text-base font-bold text-slate-900">
-              Key Swipe Activity
-            </h2>
-            <span className="px-2 py-0.5 rounded-lg bg-orange-100 text-orange-800 text-[10px] font-bold">
-              {enabled ? 'ON' : 'OFF'} · {gestures.length}
-            </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                Key Swipe Activity
+              </h2>
+              <span className="px-2 py-0.5 rounded-lg bg-orange-100 text-orange-800 text-[10px] font-bold">
+                {enabled ? 'ON' : 'OFF'} · {gestures.length}
+              </span>
+            </div>
+            {showSubtexts && (
+              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                আলাদা আলাদা কী-তে ৪ দিকে সোয়াইপ করে কাস্টম অ্যাকশন বা লেখা যুক্ত করুন
+              </p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 border border-orange-200/80 text-orange-800 text-[11px] font-semibold shrink-0">

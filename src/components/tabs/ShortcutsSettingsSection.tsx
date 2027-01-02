@@ -20,12 +20,14 @@ interface ShortcutsSettingsSectionProps {
   state: TalGolState;
   onUpdateState: (updater: (prev: TalGolState) => TalGolState) => void;
   focusNonce?: number;
+  showSubtexts?: boolean;
 }
 
 export const ShortcutsSettingsSection: React.FC<ShortcutsSettingsSectionProps> = ({
   state,
   onUpdateState,
   focusNonce,
+  showSubtexts = false,
 }) => {
   // Default hidden/collapsed as requested
   const [isOpen, setIsOpen] = useState(false);
@@ -130,9 +132,11 @@ export const ShortcutsSettingsSection: React.FC<ShortcutsSettingsSectionProps> =
             <h2 className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
               Shortcuts
             </h2>
-            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-              Short text ও Output long text যোগ, এডিট ও ডিলিট করুন ({shortcuts.length})
-            </p>
+            {showSubtexts && (
+              <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                Short text ও Output long text যোগ, এডিট ও ডিলিট করুন ({shortcuts.length})
+              </p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 border border-amber-200/80 text-amber-800 text-[11px] font-semibold shrink-0">
