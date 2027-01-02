@@ -6,7 +6,7 @@ import {
   sanitizeFreeGeminiModel,
 } from '../shared/aiPrompts';
 
-import type { TinyAsrConfig } from './tinyAsrOffline';
+import { mergeTinyAsrConfig, type TinyAsrConfig } from './tinyAsrOffline';
 
 export type VoiceEngineId =
   | 'google_system'
@@ -370,6 +370,7 @@ export function mergeAiVoiceHubConfig(partial?: Partial<AiVoiceHubConfig>): Reso
       typeof partial.serverBaseUrl === 'string' && partial.serverBaseUrl.trim()
         ? partial.serverBaseUrl.trim()
         : undefined,
+    tinyAsr: partial.tinyAsr ? mergeTinyAsrConfig(partial.tinyAsr) : undefined,
     actionProviders:
       partial.actionProviders && partial.actionProviders.length > 0
         ? partial.actionProviders.map((p) =>

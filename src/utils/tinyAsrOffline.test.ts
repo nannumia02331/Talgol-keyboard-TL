@@ -6,10 +6,14 @@ import {
   formatBytesCompact,
   getTinyAsrPack,
   getTotalTinyAsrBytes,
+  isTierDownloaded,
   mergeTinyAsrConfig,
+  recordInstalledPackTier,
   shouldUseTinyAsrOffline,
+  switchInstalledPackTier,
   TINY_ASR_LANGUAGE_PACKS,
 } from './tinyAsrOffline';
+import { mergeAiVoiceHubConfig } from './aiVoiceHub';
 
 test('TINY_ASR_LANGUAGE_PACKS includes Bengali, English, Hindi, and Arabic with valid HTTPS urls', () => {
   const ids = TINY_ASR_LANGUAGE_PACKS.map((p) => p.id);
@@ -51,4 +55,46 @@ test('mergeTinyAsrConfig, formatting, cache keys, and offline selection work cle
   assert.equal(shouldUseTinyAsrOffline(merged, 'bn-BD', false), true);
   assert.equal(shouldUseTinyAsrOffline(merged, 'bn-BD', true), true);
   assert.equal(shouldUseTinyAsrOffline(DEFAULT_TINY_ASR_CONFIG, 'bn-BD', false), false);
+});
+
+test('mergeAiVoiceHubConfig preserves tinyAsr config and Fast/Full switching works seamlessly', () => {
+  const fastMeta = recordInstalledPackTier(undefined, {
+    langId: 'bn-BD',
+    tier: 'fast',
+    installedAt: 1000,
+    bytesDownloaded: 2_500_000,
+    fileCount: 3,
+    modelName: 'tinyASR',
+  });
+  assert.equal(isTierDownloaded(fastMeta, 'fast'), true);
+  assert.equal(isTierDownloaded(fastMeta, 'full'), false);
+
+  const upgraded = recordInstalledPackTier(fastMeta, {
+    langId: 'bn-BD',
+    tier: 'full',
+    installedAt: 2000,
+    bytesDownloaded: 41_000_000,
+    fileCount: 4,
+    modelName: 'tinyASR',
+  });
+  assert.equal(isTierDownloaded(upgraded, 'fast'), true);
+  assert.equal(isTierDownloaded(upgraded, 'full'), true);
+
+  const backToFast = switchInstalledPackTier(upgraded, 'fast');
+  assert.equal(backToFast.tier, 'fast');
+  assert.equal(isTierDownloaded(backToFast, 'full'), true);
+
+  const hubMerged = mergeAiVoiceHubConfig({
+    voiceEngine: 'tinyasr_offline',
+    tinyAsr: {
+      enabled: true,
+      autoFallbackOffline: true,
+      activeLanguage: 'bn-BD',
+      installedPacks: { 'bn-BD': backToFast },
+    },
+  });
+  assert.ok(hubMerged.tinyAsr, 'mergeAiVoiceHubConfig must preserve tinyAsr');
+  assert.equal(hubMerged.tinyAsr?.enabled, true);
+  assert.equal(hubMerged.tinyAsr?.installedPacks['bn-BD']?.tier, 'fast');
+  assert.equal(isTierDownloaded(hubMerged.tinyAsr?.installedPacks['bn-BD'], 'full'), true);
 });

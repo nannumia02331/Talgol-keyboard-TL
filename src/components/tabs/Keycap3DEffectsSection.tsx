@@ -1,33 +1,81 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Maximize2 } from 'lucide-react';
 import { Effect3DType, PerLayoutEffectConfig, TalGolState } from '../../types/keyboard';
+import {
+  type Effect3DCategory,
+  getBoard3DTransform,
+  getKeycap3DVisualPatch,
+  KEYCAP_3D_EFFECTS,
+} from '../../utils/keycap3DEffects';
 
 interface Keycap3DEffectsSectionProps {
   state: TalGolState;
   onUpdateState: (updater: (prev: TalGolState) => TalGolState) => void;
 }
 
-const EFFECT_3D_ITEMS: Array<{ id: Effect3DType; title: string; desc: string }> = [
-  { id: 'none', title: 'Flat 2D', desc: 'Clean planar keys' },
-  { id: 'tactile_keycap', title: '3D Tactile Keycap', desc: 'Physical raised bottom lip' },
-  { id: 'tilt_perspective', title: '3D Perspective Tilt', desc: 'Tilted keyboard plane' },
-  { id: 'floating_elevate', title: '3D Floating Lift', desc: 'Keys rise & cast deep shadow' },
-  { id: 'isometric_block', title: 'Isometric 3D Block', desc: 'Sculpted side-wall extrusion' },
-  { id: 'flip_card', title: '3D Card Flip', desc: 'Rotational depth snap' },
-  { id: 'convex_cushion', title: '3D Convex Cushion', desc: 'Puffed glossy pillow keycap' },
-  { id: 'concave_dish', title: '3D Sculpted Dish', desc: 'Ergonomic inward dish keycap' },
-  { id: 'neon_bevel_3d', title: '3D Neon Bevel', desc: 'Luminous 3D accent bevel' },
-  { id: 'layered_deck_3d', title: '3D Layered Deck', desc: 'Multi-step pedestal shadow' },
-  { id: 'tilted_stadium_3d', title: '3D Stadium Curve', desc: 'Deep angled amphitheater plane' },
-  { id: 'arcade_plunger_3d', title: '3D Arcade Plunger', desc: 'Extra-tall chunky push cap' },
+const CATEGORY_TABS: Array<{ id: 'all' | Effect3DCategory; label: string }> = [
+  { id: 'all', label: `All (${KEYCAP_3D_EFFECTS.length})` },
+  { id: 'keycap', label: 'Keycap' },
+  { id: 'perspective', label: 'Perspective' },
+  { id: 'lighting', label: 'Lighting' },
 ];
+
+const MiniKeyPreview: React.FC<{ id: Effect3DType; active: boolean }> = ({ id, active }) => {
+  const boardTransform = getBoard3DTransform(id);
+  const visual = getKeycap3DVisualPatch({
+    effect3d: id,
+    depth3d: 3,
+    depthColor: active ? '#b45309' : '#64748b',
+    accentColor: '#06b6d4',
+    isPressed: false,
+    keyRatio: 0.35,
+  });
+
+  const combinedTransform = [boardTransform ? 'scale(0.92)' : '', visual.transform3d ?? '']
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div
+      className="w-8 h-7 flex items-center justify-center shrink-0"
+      style={{ perspective: '160px' }}
+    >
+      <div
+        className={`w-6 h-5 rounded-md text-[10px] font-extrabold flex items-center justify-center border transition-transform ${
+          active
+            ? 'bg-gradient-to-b from-amber-100 to-amber-200 border-amber-500 text-amber-950'
+            : 'bg-gradient-to-b from-white to-slate-100 border-slate-300 text-slate-700'
+        }`}
+        style={{
+          transform:
+            boardTransform && id !== 'tilt_perspective'
+              ? `${boardTransform} ${combinedTransform}`.trim()
+              : combinedTransform || (boardTransform ? 'rotateX(14deg)' : undefined),
+          boxShadow: visual.extraShadows.length > 0 ? visual.extraShadows.join(', ') : undefined,
+          backgroundImage: visual.extraBgOverlay,
+        }}
+      >
+        ক
+      </div>
+    </div>
+  );
+};
 
 export const Keycap3DEffectsSection: React.FC<Keycap3DEffectsSectionProps> = ({
   state,
   onUpdateState,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [category, setCategory] = useState<'all' | Effect3DCategory>('all');
   const effect3d = state.effect.effect3d ?? 'tactile_keycap';
+
+  const visibleEffects = useMemo(
+    () =>
+      category === 'all'
+        ? KEYCAP_3D_EFFECTS
+        : KEYCAP_3D_EFFECTS.filter((item) => item.category === category),
+    [category]
+  );
 
   const updateEffect = (patch: Partial<PerLayoutEffectConfig>) => {
     onUpdateState((prev) => ({
@@ -71,9 +119,35 @@ export const Keycap3DEffectsSection: React.FC<Keycap3DEffectsSectionProps> = ({
       </button>
 
       {isOpen && (
-        <div className="p-3.5 sm:p-4 border-t border-amber-100 bg-white/80 space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {EFFECT_3D_ITEMS.map((item) => {
+        <div className="p-3.5 sm:p-4 border-t border-amber-100 bg-white/85 space-y-3.5">
+          {/* Category Filter Chips */}
+          <div
+            data-testid="effect-3d-category-tabs"
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+          >
+            {CATEGORY_TABS.map((tab) => {
+              const selected = category === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-testid={`effect-3d-tab-${tab.id}`}
+                  onClick={() => setCategory(tab.id)}
+                  className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
+                    selected
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white border-amber-600 shadow-xs'
+                      : 'bg-white text-slate-700 border-amber-200 hover:bg-amber-50'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 32 Effect Cards Grid with mini live keycap preview */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[380px] overflow-y-auto pr-0.5">
+            {visibleEffects.map((item) => {
               const active = effect3d === item.id;
               return (
                 <button
@@ -81,14 +155,21 @@ export const Keycap3DEffectsSection: React.FC<Keycap3DEffectsSectionProps> = ({
                   type="button"
                   data-testid={`effect-3d-option-${item.id}`}
                   onClick={() => updateEffect({ effect3d: item.id })}
-                  className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
+                  className={`text-left p-2 rounded-xl border transition-all cursor-pointer flex items-center gap-2 ${
                     active
-                      ? 'border-amber-600 bg-amber-50/75 shadow-xs ring-1 ring-amber-500'
-                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                      ? 'border-amber-600 bg-amber-50/85 shadow-xs ring-1 ring-amber-500'
+                      : 'border-slate-200 hover:border-amber-300 bg-white'
                   }`}
                 >
-                  <div className="text-xs font-bold text-slate-900">{item.title}</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">{item.desc}</div>
+                  <MiniKeyPreview id={item.id} active={active} />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11.5px] font-bold text-slate-900 leading-tight truncate">
+                      {item.title}
+                    </div>
+                    <div className="text-[10px] text-slate-500 mt-0.5 leading-snug line-clamp-2">
+                      {item.desc}
+                    </div>
+                  </div>
                 </button>
               );
             })}

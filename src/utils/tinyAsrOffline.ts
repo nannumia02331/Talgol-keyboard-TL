@@ -15,6 +15,12 @@ export interface TinyAsrLanguagePack {
   fullFiles: Array<{ key: string; url: string }>;
 }
 
+export interface TinyAsrTierRecord {
+  bytesDownloaded: number;
+  fileCount: number;
+  installedAt: number;
+}
+
 export interface TinyAsrInstalledPackMeta {
   langId: TinyAsrLanguageId;
   tier: TinyAsrPackTier;
@@ -22,6 +28,7 @@ export interface TinyAsrInstalledPackMeta {
   bytesDownloaded: number;
   fileCount: number;
   modelName: string;
+  installedTiers?: Partial<Record<TinyAsrPackTier, TinyAsrTierRecord>>;
 }
 
 export interface TinyAsrConfig {
@@ -162,11 +169,91 @@ export const DEFAULT_TINY_ASR_CONFIG: TinyAsrConfig = {
 
 export function mergeTinyAsrConfig(partial?: Partial<TinyAsrConfig>): TinyAsrConfig {
   if (!partial) return { ...DEFAULT_TINY_ASR_CONFIG, installedPacks: {} };
+  const normalizedPacks: Partial<Record<TinyAsrLanguageId, TinyAsrInstalledPackMeta>> = {};
+  for (const [k, v] of Object.entries(partial.installedPacks ?? {})) {
+    if (!v) continue;
+    const langId = k as TinyAsrLanguageId;
+    const baseTiers: Partial<Record<TinyAsrPackTier, TinyAsrTierRecord>> = {
+      ...(v.installedTiers ?? {}),
+    };
+    if (!baseTiers[v.tier]) {
+      baseTiers[v.tier] = {
+        bytesDownloaded: v.bytesDownloaded,
+        fileCount: v.fileCount,
+        installedAt: v.installedAt,
+      };
+    }
+    normalizedPacks[langId] = {
+      ...v,
+      langId: v.langId ?? langId,
+      installedTiers: baseTiers,
+    };
+  }
   return {
     enabled: Boolean(partial.enabled),
     autoFallbackOffline: partial.autoFallbackOffline !== false,
     activeLanguage: partial.activeLanguage ?? 'bn-BD',
-    installedPacks: { ...(partial.installedPacks ?? {}) },
+    installedPacks: normalizedPacks,
+  };
+}
+
+export function isTierDownloaded(
+  meta: TinyAsrInstalledPackMeta | undefined,
+  tier: TinyAsrPackTier
+): boolean {
+  if (!meta) return false;
+  if (meta.tier === tier) return true;
+  if (meta.installedTiers?.[tier]) return true;
+  // A downloaded Full pack already includes model configs needed for Fast mode switching.
+  if (tier === 'fast' && (meta.tier === 'full' || Boolean(meta.installedTiers?.full))) {
+    return true;
+  }
+  return false;
+}
+
+export function recordInstalledPackTier(
+  prevMeta: TinyAsrInstalledPackMeta | undefined,
+  newMeta: TinyAsrInstalledPackMeta
+): TinyAsrInstalledPackMeta {
+  const prevTiers: Partial<Record<TinyAsrPackTier, TinyAsrTierRecord>> = {
+    ...(prevMeta?.installedTiers ?? {}),
+  };
+  if (prevMeta && !prevTiers[prevMeta.tier]) {
+    prevTiers[prevMeta.tier] = {
+      bytesDownloaded: prevMeta.bytesDownloaded,
+      fileCount: prevMeta.fileCount,
+      installedAt: prevMeta.installedAt,
+    };
+  }
+  prevTiers[newMeta.tier] = {
+    bytesDownloaded: newMeta.bytesDownloaded,
+    fileCount: newMeta.fileCount,
+    installedAt: newMeta.installedAt,
+  };
+  return {
+    ...newMeta,
+    installedTiers: prevTiers,
+  };
+}
+
+export function switchInstalledPackTier(
+  meta: TinyAsrInstalledPackMeta,
+  nextTier: TinyAsrPackTier
+): TinyAsrInstalledPackMeta {
+  const nextTiers: Partial<Record<TinyAsrPackTier, TinyAsrTierRecord>> = {
+    ...(meta.installedTiers ?? {}),
+  };
+  if (!nextTiers[meta.tier]) {
+    nextTiers[meta.tier] = {
+      bytesDownloaded: meta.bytesDownloaded,
+      fileCount: meta.fileCount,
+      installedAt: meta.installedAt,
+    };
+  }
+  return {
+    ...meta,
+    tier: nextTier,
+    installedTiers: nextTiers,
   };
 }
 

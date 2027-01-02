@@ -716,7 +716,27 @@ export type Effect3DType =
   | 'neon_bevel_3d'
   | 'layered_deck_3d'
   | 'tilted_stadium_3d'
-  | 'arcade_plunger_3d';
+  | 'arcade_plunger_3d'
+  | 'horizon_lean_3d'
+  | 'reverse_wedge_3d'
+  | 'skew_left_3d'
+  | 'skew_right_3d'
+  | 'ergo_split_3d'
+  | 'theater_stage_3d'
+  | 'mechanical_cherry_3d'
+  | 'typewriter_plunger_3d'
+  | 'lego_brick_3d'
+  | 'domino_slab_3d'
+  | 'pyramid_cap_3d'
+  | 'floating_tile_3d'
+  | 'ribbon_tab_3d'
+  | 'piano_hammer_3d'
+  | 'chrome_bezel_3d'
+  | 'glass_prism_3d'
+  | 'gold_emboss_3d'
+  | 'hologram_hover_3d'
+  | 'shadow_cutout_3d'
+  | 'dual_extrude_3d';
 
 export type PopupEffectType =
   | 'bubble'

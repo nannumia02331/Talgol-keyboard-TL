@@ -144,6 +144,7 @@ import {
 } from '../utils/calculatorLogic';
 import { applySmartVoiceFormatting, mergeAiVoiceHubConfig } from '../utils/aiVoiceHub';
 import { shouldUseTinyAsrOffline } from '../utils/tinyAsrOffline';
+import { getBoard3DTransform, getKeycap3DVisualPatch } from '../utils/keycap3DEffects';
 import { setActiveAiServerBaseUrl } from '../utils/aiClient';
 import { AiTypingTarget, TalGolAiStudioPanel } from './TalGolAiStudioPanel';
 import { AiActionDialog, AiChatDialog } from './AiActionDialog';
@@ -10219,12 +10220,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
                 effectiveEffect.effect3d && effectiveEffect.effect3d !== 'none'
                   ? `${effectiveEffect.perspective3dPx ?? 750}px`
                   : undefined,
-              transform:
-                effectiveEffect.effect3d === 'tilt_perspective'
-                  ? 'rotateX(10deg)'
-                  : effectiveEffect.effect3d === 'tilted_stadium_3d'
-                  ? 'rotateX(13deg)'
-                  : undefined,
+              transform: getBoard3DTransform(effectiveEffect.effect3d),
               transformStyle: 'preserve-3d',
               '--talgol-tr-duration': `${transitionDurationMs}ms`,
               '--talgol-kb-show-dur': `${transitionDurationMs}ms`,
@@ -10580,49 +10576,28 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
                       }
                     }
 
-                    let transform3d = '';
-                    if (effectiveEffect.effect3d === 'isometric_block') {
-                      transform3d = isPressed
-                        ? `translate3d(0, ${depth3d}px, 0)`
-                        : 'translate3d(0, -1px, 4px)';
-                    } else if (effectiveEffect.effect3d === 'floating_elevate') {
-                      transform3d = isPressed
-                        ? 'translate3d(0, 2px, 0) scale(0.96)'
-                        : 'translate3d(0, -2px, 12px)';
-                    } else if (effectiveEffect.effect3d === 'flip_card' && isPressed) {
-                      transform3d = 'rotateY(14deg) scale(0.96)';
-                    } else if (effectiveEffect.effect3d === 'convex_cushion') {
-                      transform3d = isPressed
-                        ? 'translate3d(0, 2px, 0) scale(0.95)'
-                        : 'translate3d(0, -1px, 5px)';
-                    } else if (effectiveEffect.effect3d === 'concave_dish') {
-                      transform3d = isPressed
-                        ? 'translate3d(0, 2px, -3px) scale(0.94)'
-                        : 'translate3d(0, 0, 0)';
-                    } else if (effectiveEffect.effect3d === 'neon_bevel_3d') {
-                      transform3d = isPressed
-                        ? `translate3d(0, ${Math.max(2, depth3d - 1)}px, 0) scale(0.96)`
-                        : 'translate3d(0, -1px, 6px)';
-                    } else if (effectiveEffect.effect3d === 'layered_deck_3d') {
-                      transform3d = isPressed
-                        ? `translate3d(0, ${depth3d}px, 0) scale(0.96)`
-                        : 'translate3d(0, -2px, 8px)';
-                    } else if (effectiveEffect.effect3d === 'tilted_stadium_3d') {
-                      transform3d = isPressed
-                        ? `translate3d(0, ${Math.max(2, depth3d)}px, -2px) scale(0.95)`
-                        : 'translate3d(0, -1px, 6px)';
-                    } else if (effectiveEffect.effect3d === 'arcade_plunger_3d') {
-                      transform3d = isPressed
-                        ? `translate3d(0, ${Math.max(3, depth3d)}px, 0) scale(0.94)`
-                        : 'translate3d(0, -3px, 10px)';
-                    } else if (resolvedPressAnim === 'press_sink' && isPressed) {
-                      transform3d = `translateY(${Math.max(2, depth3d)}px) scale(0.95)`;
-                    } else if (resolvedPressAnim === 'pulse_zoom' && isPressed) {
-                      transform3d = 'scale(1.06)';
-                    } else if (keyPressFx === 'magnetic_pull' && isPressed) {
-                      transform3d = 'scale(0.91)';
-                    } else if (isPressed) {
-                      transform3d = 'scale(0.95)';
+                    const keyRatio =
+                      row.keys.length > 1 ? keyIdx / (row.keys.length - 1) : 0.5;
+                    const keycap3dPatch = getKeycap3DVisualPatch({
+                      effect3d: effectiveEffect.effect3d,
+                      depth3d,
+                      depthColor,
+                      accentColor: activeTheme.accentColor,
+                      isPressed,
+                      keyRatio,
+                    });
+
+                    let transform3d = keycap3dPatch.transform3d ?? '';
+                    if (!transform3d) {
+                      if (resolvedPressAnim === 'press_sink' && isPressed) {
+                        transform3d = `translateY(${Math.max(2, depth3d)}px) scale(0.95)`;
+                      } else if (resolvedPressAnim === 'pulse_zoom' && isPressed) {
+                        transform3d = 'scale(1.06)';
+                      } else if (keyPressFx === 'magnetic_pull' && isPressed) {
+                        transform3d = 'scale(0.91)';
+                      } else if (isPressed) {
+                        transform3d = 'scale(0.95)';
+                      }
                     }
 
                     const baseBgImage = mergedKeyStyle.keyImageUrl
@@ -10636,45 +10611,28 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
                       : mergedKeyStyle.glossy
                       ? 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 52%, rgba(0,0,0,0.1) 100%)'
                       : undefined;
-                    const resolvedBgImage =
-                      keyShapePatch.backgroundOverlay && baseBgImage
-                        ? `${keyShapePatch.backgroundOverlay}, ${baseBgImage}`
-                        : keyShapePatch.backgroundOverlay || baseBgImage;
+                    const combinedOverlay = [
+                      keyShapePatch.backgroundOverlay,
+                      keycap3dPatch.extraBgOverlay,
+                      baseBgImage,
+                    ]
+                      .filter(Boolean)
+                      .join(', ');
+                    const resolvedBgImage = combinedOverlay || undefined;
 
                     const boxShadowParts = [
                       `0 2px ${mergedKeyStyle.shadowRadius}px ${mergedKeyStyle.shadowColor}`,
                     ];
                     if (
-                      depth3d > 0 &&
-                      (effectiveEffect.effect3d !== 'none' ||
-                        mergedKeyStyle.keyDepth3dPx ||
-                        keyShapePatch.extraDepthPx)
+                      effectiveEffect.effect3d &&
+                      effectiveEffect.effect3d !== 'none'
                     ) {
-                      const pressedDepth = isPressed ? 1 : depth3d;
-                      if (effectiveEffect.effect3d === 'neon_bevel_3d') {
-                        boxShadowParts.push(`0 ${pressedDepth}px 0 ${activeTheme.accentColor}cc`);
-                        boxShadowParts.push(`0 0 10px ${activeTheme.accentColor}66`);
-                        boxShadowParts.push('inset 0 1px 1px rgba(255,255,255,0.38)');
-                      } else if (effectiveEffect.effect3d === 'layered_deck_3d') {
-                        boxShadowParts.push(`0 ${pressedDepth}px 0 ${depthColor}`);
-                        boxShadowParts.push(`0 ${pressedDepth + 3}px 0 rgba(2,6,23,0.45)`);
-                      } else if (effectiveEffect.effect3d === 'arcade_plunger_3d') {
-                        boxShadowParts.push(`0 ${pressedDepth + 2}px 0 ${depthColor}`);
-                        boxShadowParts.push('inset 0 2px 3px rgba(255,255,255,0.48)');
-                      } else {
-                        boxShadowParts.push(`0 ${pressedDepth}px 0 ${depthColor}`);
-                      }
-                    }
-                    if (effectiveEffect.effect3d === 'convex_cushion') {
-                      boxShadowParts.push(
-                        'inset 0 2px 4px rgba(255,255,255,0.42)',
-                        'inset 0 -3px 5px rgba(0,0,0,0.24)'
-                      );
-                    } else if (effectiveEffect.effect3d === 'concave_dish') {
-                      boxShadowParts.push(
-                        'inset 0 3px 6px rgba(0,0,0,0.34)',
-                        'inset 0 -2px 3px rgba(255,255,255,0.24)'
-                      );
+                      boxShadowParts.push(...keycap3dPatch.extraShadows);
+                    } else if (
+                      depth3d > 0 &&
+                      (mergedKeyStyle.keyDepth3dPx || keyShapePatch.extraDepthPx)
+                    ) {
+                      boxShadowParts.push(`0 ${isPressed ? 1 : depth3d}px 0 ${depthColor}`);
                     }
                     if (mergedKeyStyle.glossy) {
                       boxShadowParts.push('inset 0 1px 0 rgba(255,255,255,0.42)');

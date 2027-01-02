@@ -32,7 +32,10 @@ import {
   downloadTinyAsrLanguagePack,
   formatBytesCompact,
   getTotalTinyAsrBytes,
+  isTierDownloaded,
   mergeTinyAsrConfig,
+  recordInstalledPackTier,
+  switchInstalledPackTier,
   TINY_ASR_LANGUAGE_PACKS,
   type TinyAsrConfig,
   type TinyAsrDownloadProgress,
@@ -93,7 +96,10 @@ export const AiVoiceTab: React.FC<AiVoiceTabProps> = ({ state, onUpdateState }) 
     });
   };
 
-  const updateTinyAsr = (patch: Partial<TinyAsrConfig>) => {
+  const updateTinyAsr = (
+    patch: Partial<TinyAsrConfig>,
+    hubPatch?: Partial<AiVoiceHubConfig>
+  ) => {
     onUpdateState((prev) => {
       const current = mergeAiVoiceHubConfig(prev.settings.aiVoiceHub);
       const currentAsr = mergeTinyAsrConfig(current.tinyAsr);
@@ -104,6 +110,7 @@ export const AiVoiceTab: React.FC<AiVoiceTabProps> = ({ state, onUpdateState }) 
           ...prev.settings,
           aiVoiceHub: {
             ...current,
+            ...(hubPatch ?? {}),
             tinyAsr: nextAsr,
           },
         },
@@ -198,9 +205,13 @@ export const AiVoiceTab: React.FC<AiVoiceTabProps> = ({ state, onUpdateState }) 
     onUpdateState((prev) => {
       const current = mergeAiVoiceHubConfig(prev.settings.aiVoiceHub);
       const currentAsr = mergeTinyAsrConfig(current.tinyAsr);
+      const mergedMeta = recordInstalledPackTier(
+        currentAsr.installedPacks[langId],
+        result.meta!
+      );
       const nextPacks = {
         ...currentAsr.installedPacks,
-        [langId]: result.meta!,
+        [langId]: mergedMeta,
       };
       return {
         ...prev,
@@ -226,6 +237,35 @@ export const AiVoiceTab: React.FC<AiVoiceTabProps> = ({ state, onUpdateState }) 
       message: `${
         TINY_ASR_LANGUAGE_PACKS.find((p) => p.id === langId)?.nativeName ?? langId
       } (${tier === 'full' ? 'Full ONNX' : 'Fast Pack'}) ডাউনলোড সম্পন্ন হয়েছে ও অফলাইন টাইপিং চালু করা হয়েছে!`,
+    });
+  };
+
+  const handleSwitchTier = (langId: TinyAsrLanguageId, targetTier: TinyAsrPackTier) => {
+    const installed = tinyAsr.installedPacks[langId];
+    if (!installed) {
+      void handleDownloadPack(langId, targetTier);
+      return;
+    }
+    if (!isTierDownloaded(installed, targetTier)) {
+      void handleDownloadPack(langId, targetTier);
+      return;
+    }
+    const updatedMeta = switchInstalledPackTier(installed, targetTier);
+    updateTinyAsr(
+      {
+        enabled: true,
+        activeLanguage: langId,
+        installedPacks: {
+          ...tinyAsr.installedPacks,
+          [langId]: updatedMeta,
+        },
+      },
+      { voiceEngine: 'tinyasr_offline' }
+    );
+    const label = TINY_ASR_LANGUAGE_PACKS.find((p) => p.id === langId)?.nativeName ?? langId;
+    setTinyAsrNotice({
+      ok: true,
+      message: `${label} মডেলটি ${targetTier === 'full' ? 'Full' : 'Fast'} মোডে সুইচ করা হয়েছে।`,
     });
   };
 
@@ -458,8 +498,15 @@ export const AiVoiceTab: React.FC<AiVoiceTabProps> = ({ state, onUpdateState }) 
                   return;
                 }
                 const nextEnabled = !tinyAsr.enabled;
-                updateTinyAsr({ enabled: nextEnabled });
-                updateHub({ voiceEngine: nextEnabled ? 'tinyasr_offline' : 'google_system' });
+                const fallbackLang =
+                  tinyAsr.installedPacks[tinyAsr.activeLanguage]
+                    ? tinyAsr.activeLanguage
+                    : (Object.keys(tinyAsr.installedPacks)[0] as TinyAsrLanguageId | undefined) ??
+                      tinyAsr.activeLanguage;
+                updateTinyAsr(
+                  { enabled: nextEnabled, activeLanguage: fallbackLang },
+                  { voiceEngine: nextEnabled ? 'tinyasr_offline' : 'google_system' }
+                );
               }}
               className={`w-12 h-7 rounded-full p-1 transition-colors flex items-center shrink-0 cursor-pointer ${
                 tinyAsr.enabled ? 'bg-emerald-600 justify-end' : 'bg-slate-300 justify-start'
@@ -595,44 +642,81 @@ export const AiVoiceTab: React.FC<AiVoiceTabProps> = ({ state, onUpdateState }) 
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   {installed ? (
-                    <>
-                      <button
-                        type="button"
-                        data-testid={`tinyasr-use-${pack.id}`}
-                        onClick={() => {
-                          updateTinyAsr({ activeLanguage: pack.id, enabled: true });
-                          updateHub({ voiceEngine: 'tinyasr_offline' });
-                        }}
-                        className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                          isSelected
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
-                        }`}
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>{isSelected ? 'সক্রিয় ভাষা' : 'সক্রিয় করুন'}</span>
-                      </button>
-                      {installed.tier === 'fast' && (
+                    <div className="w-full space-y-2">
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          disabled={Boolean(downloadingKey)}
-                          onClick={() => void handleDownloadPack(pack.id, 'full')}
-                          className="py-1.5 px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          data-testid={`tinyasr-use-${pack.id}`}
+                          onClick={() => {
+                            updateTinyAsr(
+                              { activeLanguage: pack.id, enabled: true },
+                              { voiceEngine: 'tinyasr_offline' }
+                            );
+                          }}
+                          className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                            isSelected
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          }`}
                         >
-                          <Download className="w-3 h-3" />
-                          <span>Full</span>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>{isSelected ? 'সক্রিয় ভাষা' : 'সক্রিয় করুন'}</span>
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        data-testid={`tinyasr-delete-${pack.id}`}
-                        aria-label={`Delete ${pack.name} offline pack`}
-                        onClick={() => void handleDeletePack(pack.id)}
-                        className="p-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer"
+                        <button
+                          type="button"
+                          data-testid={`tinyasr-delete-${pack.id}`}
+                          aria-label={`Delete ${pack.name} offline pack`}
+                          onClick={() => void handleDeletePack(pack.id)}
+                          className="p-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {/* Fast / Full Tier Switcher */}
+                      <div
+                        data-testid={`tinyasr-tier-switch-${pack.id}`}
+                        className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/80"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </>
+                        {(['fast', 'full'] as const).map((tierOption) => {
+                          const isCurrentTier = installed.tier === tierOption;
+                          const isReady = isTierDownloaded(installed, tierOption);
+                          const isDownloadingTier =
+                            downloadingKey === `${pack.id}:${tierOption}`;
+                          return (
+                            <button
+                              key={tierOption}
+                              type="button"
+                              data-testid={`tinyasr-switch-${tierOption}-${pack.id}`}
+                              disabled={Boolean(downloadingKey)}
+                              onClick={() => handleSwitchTier(pack.id, tierOption)}
+                              className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-all cursor-pointer disabled:opacity-50 ${
+                                isCurrentTier
+                                  ? tierOption === 'full'
+                                    ? 'bg-slate-900 text-white shadow-xs'
+                                    : 'bg-emerald-600 text-white shadow-xs'
+                                  : 'bg-white/70 hover:bg-white text-slate-700'
+                              }`}
+                            >
+                              {isDownloadingTier ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : isCurrentTier ? (
+                                <Check className="w-3 h-3" />
+                              ) : !isReady ? (
+                                <Download className="w-3 h-3 text-teal-600" />
+                              ) : null}
+                              <span>
+                                {tierOption === 'fast'
+                                  ? 'Fast'
+                                  : isReady
+                                  ? 'Full'
+                                  : `Full (${pack.fullSizeLabel})`}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   ) : (
                     <>
                       <button
