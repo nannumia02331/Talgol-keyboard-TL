@@ -1085,6 +1085,25 @@ public class TalGolInputMethodService extends InputMethodService {
         }
 
         @JavascriptInterface
+        public String queryWordSuggestionsEx(
+                String lang,
+                String typedWord,
+                boolean guessMissingLetters,
+                boolean vowelOptional,
+                int limit
+        ) {
+            if (wordDbHelper == null) {
+                wordDbHelper = new WordSuggestionDbHelper(TalGolInputMethodService.this);
+            }
+            try {
+                List<String> results = wordDbHelper.querySuggestions(lang, typedWord, guessMissingLetters, limit, vowelOptional);
+                return new JSONArray(results).toString();
+            } catch (Exception ignored) {
+                return "[]";
+            }
+        }
+
+        @JavascriptInterface
         public boolean isWordInDictionary(String lang, String word) {
             if (wordDbHelper == null) {
                 wordDbHelper = new WordSuggestionDbHelper(TalGolInputMethodService.this);

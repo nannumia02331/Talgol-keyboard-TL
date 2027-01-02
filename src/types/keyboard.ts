@@ -1487,6 +1487,7 @@ export interface AppSettings {
   suggestionHighlightEnabled?: boolean;
   hideToolsWhileTyping: boolean;
   guessMissingLetters?: boolean;
+  vowelOptional?: boolean;
   guessMissingLettersBengali?: boolean;
   guessMissingLettersBanglish?: boolean;
   spacebarCursorSwipe?: boolean;

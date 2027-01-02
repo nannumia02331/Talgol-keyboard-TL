@@ -5119,13 +5119,16 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
         : suggestionQueryLang === 'bn'
         ? state.settings.guessMissingLettersBengali !== false
         : state.settings.guessMissingLettersBanglish !== false;
+    const vowelOptionalEnabled =
+      suggestionQueryLang === 'en' ? state.settings.vowelOptional !== false : false;
     const baseSuggestions = Array.from(
       new Set(
         queryWordSuggestionsSync(
           suggestionQueryLang,
           deferredTypedWord,
           guessEnabled,
-          12
+          12,
+          vowelOptionalEnabled
         )
       )
     );
@@ -5177,6 +5180,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
     state.settings.englishPreviewChipEnabled,
     state.settings.banglaPreviewChipEnabled,
     state.settings.guessMissingLetters,
+    state.settings.vowelOptional,
     state.settings.guessMissingLettersBengali,
     state.settings.guessMissingLettersBanglish,
   ]);

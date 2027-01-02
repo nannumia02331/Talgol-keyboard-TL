@@ -77,6 +77,7 @@ import {
   SpacebarAquariumSection,
 } from './KeyHopAndPondSections';
 import { KeyboardSceneEffectsSection } from './KeyboardSceneEffectsSection';
+import { TransitionSettingsSection } from './TransitionSettingsSection';
 
 interface EffectTabProps {
   state: TalGolState;
@@ -95,7 +96,8 @@ type EffectTabSectionId =
   | 'press_fx'
   | 'top_shape'
   | 'toolbar_outline'
-  | 'popup';
+  | 'popup'
+  | 'transitions';
 
 const POPUP_POSITION_OPTIONS: Array<{
   id: PopupPositionType;
@@ -245,6 +247,7 @@ export const EffectTab: React.FC<EffectTabProps> = memo(({
     top_shape: false,
     toolbar_outline: false,
     popup: false,
+    transitions: false,
   });
   const [testPopupActive, setTestPopupActive] = useState<boolean>(true);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -446,6 +449,7 @@ export const EffectTab: React.FC<EffectTabProps> = memo(({
             { id: 'top_shape', label: '🧩 Top Shape' },
             { id: 'toolbar_outline', label: '🌈 Toolbar Glow' },
             { id: 'popup', label: '💬 Popup' },
+            { id: 'transitions', label: '🎬 Transitions' },
           ] as Array<{ id: EffectTabSectionId; label: string }>
         ).map((item) => {
           const isOpen = openSections[item.id];
@@ -2417,6 +2421,15 @@ export const EffectTab: React.FC<EffectTabProps> = memo(({
             </div>
           </div>
         )}
+      </div>
+
+      {/* Keyboard Transitions & Transition Sound */}
+      <div data-testid="effect-transitions-section">
+        <TransitionSettingsSection
+          state={state}
+          onUpdateState={onUpdateState}
+          showSubtexts={Boolean(settings.showOptionSubtexts)}
+        />
       </div>
     </div>
   );

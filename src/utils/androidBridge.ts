@@ -54,6 +54,13 @@ export interface TalGolIMEConnectionBridge {
     guessMissingLetters: boolean,
     limit: number
   ) => string;
+  queryWordSuggestionsEx?: (
+    lang: string,
+    typedWord: string,
+    guessMissingLetters: boolean,
+    vowelOptional: boolean,
+    limit: number
+  ) => string;
   isWordInDictionary?: (lang: string, word: string) => boolean;
   addUserWord?: (lang: string, word: string) => boolean;
   setFloatingBounds?: (

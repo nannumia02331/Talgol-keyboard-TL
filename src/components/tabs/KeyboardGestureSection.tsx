@@ -196,7 +196,7 @@ export const KeyboardGestureSection: React.FC<KeyboardGestureSectionProps> = ({
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
-        className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-orange-50/90 to-white hover:bg-orange-50 transition-colors"
+        className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2 text-left bg-gradient-to-r from-orange-50/90 to-white hover:bg-orange-50 transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -225,9 +225,9 @@ export const KeyboardGestureSection: React.FC<KeyboardGestureSectionProps> = ({
       </button>
 
       {isOpen && (
-        <div className="p-4 sm:p-6 border-t border-orange-100 bg-white/75 space-y-4">
+        <div className="p-2 sm:p-3 border-t border-orange-100 bg-white/75 space-y-2.5">
           {/* Enable Switch + Reset */}
-          <div className="rounded-xl bg-teal-50/80 border border-teal-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-xl bg-teal-50/80 border border-teal-200 p-2.5 flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-semibold text-teal-950">Enable Key Swipe Gestures</span>
             <div className="flex items-center gap-2.5">
               <button
@@ -253,7 +253,7 @@ export const KeyboardGestureSection: React.FC<KeyboardGestureSectionProps> = ({
 
           <div className="space-y-4">
             {/* Step 1: Select Layout & Tap Key */}
-            <div className="bg-sky-50/75 border border-sky-200 rounded-xl p-4 space-y-3">
+            <div className="bg-sky-50/75 border border-sky-200 rounded-xl p-2.5 space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span className="text-xs font-bold text-sky-950">
                   ১. লেআউট বেছে নিয়ে যেকোনো Key সিলেক্ট করুন
@@ -321,7 +321,7 @@ export const KeyboardGestureSection: React.FC<KeyboardGestureSectionProps> = ({
 
             {/* Step 2: 4-Direction Swipe Rules for Selected Key */}
             {selectedKey && activeLayout && (
-              <div className="bg-indigo-50/55 border border-indigo-200 rounded-xl p-4 space-y-3.5">
+              <div className="bg-indigo-50/55 border border-indigo-200 rounded-xl p-2.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-indigo-200/70">
                   <h3 className="text-sm font-bold text-indigo-950">
                     Key: “{selectedKey.label || selectedKey.singlePress || selectedKey.id}” Gesture Settings
@@ -367,7 +367,7 @@ export const KeyboardGestureSection: React.FC<KeyboardGestureSectionProps> = ({
                       return (
                         <div
                           key={dir}
-                          className={`rounded-xl border p-3 space-y-2 ${cardClass}`}
+                          className={`rounded-xl border p-2 space-y-1.5 ${cardClass}`}
                         >
                           <div className={`flex items-center gap-2 text-xs font-semibold ${titleClass}`}>
                             <span className={`w-6 h-6 rounded-md border flex items-center justify-center ${iconClass}`}>
@@ -411,7 +411,7 @@ export const KeyboardGestureSection: React.FC<KeyboardGestureSectionProps> = ({
 
             {/* Active Gestures Summary */}
             {gestures.length > 0 && (
-              <div className="bg-cyan-50/55 border border-cyan-200 rounded-xl p-4 space-y-2.5">
+              <div className="bg-cyan-50/55 border border-cyan-200 rounded-xl p-2.5 space-y-2">
                 <div className="text-xs font-bold text-cyan-950">
                   Active Key Gestures ({gestures.length})
                 </div>

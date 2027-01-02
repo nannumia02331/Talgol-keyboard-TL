@@ -486,7 +486,7 @@ export const SuggestionBarOrderAndEmojiSection: React.FC<
         <button
           type="button"
           onClick={() => setOrderOpen((v) => !v)}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-cyan-50/90 to-white hover:bg-cyan-50 transition-colors"
+          className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-cyan-50/90 to-white hover:bg-cyan-50 transition-colors"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -510,7 +510,7 @@ export const SuggestionBarOrderAndEmojiSection: React.FC<
         </button>
 
         {orderOpen && (
-          <div className="p-4 sm:p-6 border-t border-cyan-100 bg-white/75 space-y-4">
+          <div className="p-2 sm:p-3 border-t border-cyan-100 bg-white/75 space-y-2.5">
             <div className="flex justify-end">
               <button
                 type="button"
@@ -566,7 +566,7 @@ export const SuggestionBarOrderAndEmojiSection: React.FC<
                       }
                     }}
                     style={isSelectedForSwipe || isDraggingThis ? { touchAction: 'none' } : undefined}
-                    className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border transition-colors ${
+                    className={`flex items-center justify-between gap-2 px-2 py-2 rounded-xl border transition-colors ${
                       isSelectedForSwipe || isDraggingThis ? '' : 'touch-pan-y'
                     } ${
                       isVisible
@@ -699,7 +699,7 @@ export const SuggestionBarOrderAndEmojiSection: React.FC<
         <button
           type="button"
           onClick={() => setEmojiFontOpen((v) => !v)}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-fuchsia-50/90 to-white hover:bg-fuchsia-50 transition-colors"
+          className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-fuchsia-50/90 to-white hover:bg-fuchsia-50 transition-colors"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-fuchsia-500 to-pink-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -723,7 +723,7 @@ export const SuggestionBarOrderAndEmojiSection: React.FC<
         </button>
 
         {emojiFontOpen && (
-          <div className="p-4 sm:p-6 border-t border-fuchsia-100 bg-white/75 space-y-4">
+          <div className="p-2 sm:p-3 border-t border-fuchsia-100 bg-white/75 space-y-2.5">
             <div className="flex justify-end">
               <button
                 type="button"
@@ -771,7 +771,7 @@ export const SuggestionBarOrderAndEmojiSection: React.FC<
                     settings: { ...prev.settings, emojiFontPreset: preset.id },
                   }));
                 }}
-                className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
+                className={`p-2 sm:p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
                   active
                     ? 'border-teal-600 bg-teal-50/70 ring-1 ring-teal-500/30'
                     : 'border-slate-200 bg-slate-50 hover:bg-slate-100'

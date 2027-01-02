@@ -122,7 +122,7 @@ export const ShortcutsSettingsSection: React.FC<ShortcutsSettingsSectionProps> =
         type="button"
         data-testid="settings-shortcuts-toggle"
         onClick={() => setIsOpen((v) => !v)}
-        className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-amber-50/90 to-white hover:bg-amber-50 transition-colors cursor-pointer"
+        className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-amber-50/90 to-white hover:bg-amber-50 transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -146,11 +146,11 @@ export const ShortcutsSettingsSection: React.FC<ShortcutsSettingsSectionProps> =
       </button>
 
       {isOpen && (
-        <div className="p-4 sm:p-5 border-t border-amber-100 bg-white/80 space-y-4">
+        <div className="p-2 sm:p-3 border-t border-amber-100 bg-white/80 space-y-2.5">
           {/* Add New Shortcut Form */}
           <form
             onSubmit={handleAdd}
-            className="border border-amber-200/80 rounded-xl p-3.5 sm:p-4 bg-white space-y-3"
+            className="border border-amber-200/80 rounded-xl p-2.5 sm:p-3 bg-white space-y-2.5"
           >
             <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <Plus className="w-3.5 h-3.5 text-amber-600" />
@@ -228,7 +228,7 @@ export const ShortcutsSettingsSection: React.FC<ShortcutsSettingsSectionProps> =
                     <div
                       key={sc.id}
                       data-testid={`settings-shortcut-item-${sc.trigger}`}
-                      className="border border-slate-200 rounded-xl p-3 bg-white shadow-2xs"
+                      className="border border-slate-200 rounded-xl p-2 sm:p-2.5 bg-white shadow-2xs"
                     >
                       {isEditing ? (
                         <div className="space-y-2.5">

@@ -145,7 +145,7 @@ export const TransitionSettingsSection: React.FC<TransitionSettingsSectionProps>
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
-        className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-violet-50/90 to-white hover:bg-violet-50 transition-colors"
+        className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-violet-50/90 to-white hover:bg-violet-50 transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -169,7 +169,7 @@ export const TransitionSettingsSection: React.FC<TransitionSettingsSectionProps>
       </button>
 
       {isOpen && (
-        <div className="p-4 sm:p-6 border-t border-violet-100 bg-white/75 space-y-6">
+        <div className="p-2.5 sm:p-3.5 border-t border-violet-100 bg-white/75 space-y-4">
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
@@ -248,8 +248,8 @@ export const TransitionSettingsSection: React.FC<TransitionSettingsSectionProps>
       </div>
 
       {/* 3. Transition Time Slider & Transition Sound */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100">
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 sm:p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-800">Transition Time</span>
             <span className="text-xs font-mono-tabular font-bold text-teal-700">{durationMs} ms</span>
@@ -301,7 +301,7 @@ export const TransitionSettingsSection: React.FC<TransitionSettingsSectionProps>
           </div>
         </div>
 
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 sm:p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <Volume2 className="w-3.5 h-3.5 text-teal-600" />

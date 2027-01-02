@@ -240,6 +240,8 @@ export function mergeWithDefaults(partial: Partial<TalGolState>): TalGolState {
         partial.settings?.textEditingRowKeys ?? INITIAL_TALGOL_STATE.settings.textEditingRowKeys,
       guessMissingLetters:
         partial.settings?.guessMissingLetters ?? INITIAL_TALGOL_STATE.settings.guessMissingLetters,
+      vowelOptional:
+        partial.settings?.vowelOptional ?? INITIAL_TALGOL_STATE.settings.vowelOptional ?? true,
       guessMissingLettersBengali:
         partial.settings?.guessMissingLettersBengali ??
         INITIAL_TALGOL_STATE.settings.guessMissingLettersBengali,

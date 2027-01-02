@@ -918,12 +918,13 @@ function applyTypedCase(word: string, typedRaw: string, lang: SuggestionLang): s
   return word;
 }
 
-function queryDatabaseDirect(
+export function queryDatabaseDirect(
   db: Database,
   lang: SuggestionLang,
   typedRaw: string,
   guessMissingLetters: boolean,
-  limit: number
+  limit: number,
+  vowelOptional = true
 ): string[] {
   const trimmed = typedRaw.trim();
   if (!trimmed) {
@@ -939,6 +940,8 @@ function queryDatabaseDirect(
   }
 
   const effectiveGuessMissing = Boolean(guessMissingLetters);
+  const effectiveVowelOptional = lang === 'en' && Boolean(vowelOptional);
+  const allowFuzzyEn = lang === 'en' && (effectiveGuessMissing || effectiveVowelOptional);
   const q =
     lang === 'en' || lang === 'banglish'
       ? trimmed.toLowerCase()
@@ -995,13 +998,24 @@ function queryDatabaseDirect(
     );
   }
 
-  // 2. Guess Missing Letters (English, Bengali, & Banglish): Skeleton + First-Char Subsequence candidates
-  if (effectiveGuessMissing && qChars.length >= 2) {
+  // 2. Guess Missing Letters & Vowel Optional (English, Bengali, & Banglish)
+  if ((effectiveGuessMissing || effectiveVowelOptional) && qChars.length >= 2) {
     if (lang !== 'banglish' && qSkel.length >= 2) {
       addRowsFromStmt(
-        'SELECT word, word_lower, skeleton, freq FROM words WHERE skeleton >= ? AND skeleton < ? ORDER BY freq DESC, length(word_lower) ASC LIMIT 80',
+        'SELECT word, word_lower, skeleton, freq FROM words WHERE skeleton >= ? AND skeleton < ? ORDER BY freq DESC, length(word_lower) ASC LIMIT 100',
         [qSkel, `${qSkel}\uffff`]
       );
+    }
+    if (lang === 'en' && qChars.length >= 2) {
+      const qLast = qChars[qChars.length - 1];
+      try {
+        addRowsFromStmt(
+          'SELECT word, word_lower, skeleton, freq FROM words WHERE first_char = ? AND last_char = ? AND length(word_lower) >= ? ORDER BY freq DESC LIMIT 600',
+          [qFirst, qLast, qChars.length]
+        );
+      } catch {
+        // Older DB without last_char column falls back to first_char scan below
+      }
     }
     const firstCharLimit = lang === 'en' ? 600 : 650;
     addRowsFromStmt(
@@ -1054,20 +1068,53 @@ function queryDatabaseDirect(
         continue;
       }
     }
-    if (effectiveGuessMissing && qChars.length >= 2) {
-      let guessScore = scoreGuessMissing(qChars, wChars, qSkel, row, lang);
-      if (guessScore <= 0 && lang === 'banglish' && qPhonChars.length >= 2) {
-        const wPhonChars = Array.from(normalizeBanglishKey(row.wordLower));
-        guessScore = scoreGuessMissing(qPhonChars, wPhonChars, qSkel, row, lang);
+    if ((effectiveGuessMissing || allowFuzzyEn) && qChars.length >= 2) {
+      if (effectiveVowelOptional && qSkel.length >= 2 && row.skeleton === qSkel) {
+        scored.push({ word: row.word, score: 2550 + row.freq * 0.65 });
+        continue;
       }
-      if (guessScore > 0) {
-        scored.push({ word: row.word, score: guessScore });
-      } else if (
-        qSkel.length >= (lang === 'en' ? 3 : 2) &&
-        row.skeleton === qSkel
-      ) {
-        // Fallback for transposed/swapped vowels or kar signs with identical skeleton
-        scored.push({ word: row.word, score: 1350 + row.freq * freqScale });
+      if (effectiveGuessMissing || effectiveVowelOptional) {
+        let guessScore = scoreGuessMissing(qChars, wChars, qSkel, row, lang);
+        if (guessScore > 0 && effectiveVowelOptional && !effectiveGuessMissing) {
+          // Vowel-optional only mode: only allow candidates whose skeleton matches or is a tight vowel-stripped match
+          const isVowelStripped =
+            row.skeleton === qSkel ||
+            (qSkel.length >= 3 && row.skeleton.startsWith(qSkel));
+          if (!isVowelStripped) {
+            // Check if only vowels were skipped in the word
+            let qi = 0;
+            let wi = 0;
+            let skippedConsonant = false;
+            while (qi < qChars.length && wi < wChars.length) {
+              if (qChars[qi] === wChars[wi]) {
+                qi++;
+                wi++;
+              } else {
+                const ch = wChars[wi];
+                if (!isEnglishVowel(ch) && !(wi > 0 && wChars[wi - 1] === ch)) {
+                  skippedConsonant = true;
+                  break;
+                }
+                wi++;
+              }
+            }
+            if (skippedConsonant || qi < qChars.length) {
+              guessScore = -1;
+            }
+          }
+        }
+        if (guessScore <= 0 && lang === 'banglish' && qPhonChars.length >= 2) {
+          const wPhonChars = Array.from(normalizeBanglishKey(row.wordLower));
+          guessScore = scoreGuessMissing(qPhonChars, wPhonChars, qSkel, row, lang);
+        }
+        if (guessScore > 0) {
+          scored.push({ word: row.word, score: guessScore });
+        } else if (
+          qSkel.length >= (lang === 'en' ? 3 : 2) &&
+          row.skeleton === qSkel
+        ) {
+          scored.push({ word: row.word, score: 1350 + row.freq * freqScale });
+        }
       }
     }
   }
@@ -1118,13 +1165,15 @@ export function queryWordSuggestionsSync(
   lang: SuggestionLang,
   typedWord: string,
   guessMissingLetters = true,
-  limit = 10
+  limit = 10,
+  vowelOptional = true
 ): string[] {
   const effectiveGuessMissing = Boolean(guessMissingLetters);
+  const effectiveVowelOptional = lang === 'en' ? Boolean(vowelOptional) : false;
   const nativeConn = getNativeImeConnection();
-  const hasNative = Boolean(nativeConn?.queryWordSuggestions);
+  const hasNative = Boolean(nativeConn?.queryWordSuggestions || nativeConn?.queryWordSuggestionsEx);
   const db = dbCache[lang];
-  const cacheKey = `${lang}|${typedWord}|${effectiveGuessMissing ? 1 : 0}|${limit}|${hasNative ? 'n' : db ? 'd' : 'f'}`;
+  const cacheKey = `${lang}|${typedWord}|${effectiveGuessMissing ? 1 : 0}|${effectiveVowelOptional ? 1 : 0}|${limit}|${hasNative ? 'n' : db ? 'd' : 'f'}`;
   const cached = suggestionQueryCache.get(cacheKey);
   if (cached) {
     // Refresh insertion order for LRU behavior
@@ -1145,9 +1194,17 @@ export function queryWordSuggestionsSync(
   };
 
   // 1. Prefer native Android SQLite database query inside IME WebView (except Banglish which uses banglish.db)
-  if (lang !== 'banglish' && nativeConn?.queryWordSuggestions) {
+  if (lang !== 'banglish' && (nativeConn?.queryWordSuggestionsEx || nativeConn?.queryWordSuggestions)) {
     try {
-      const raw = nativeConn.queryWordSuggestions(lang, typedWord, effectiveGuessMissing, limit);
+      const raw = nativeConn.queryWordSuggestionsEx
+        ? nativeConn.queryWordSuggestionsEx(
+            lang,
+            typedWord,
+            effectiveGuessMissing,
+            effectiveVowelOptional,
+            limit
+          )
+        : nativeConn.queryWordSuggestions!(lang, typedWord, effectiveGuessMissing, limit);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
@@ -1163,7 +1220,14 @@ export function queryWordSuggestionsSync(
   // 2. Query SQL.js loaded English.db / bengali.db
   if (db) {
     try {
-      const base = queryDatabaseDirect(db, lang, typedWord, effectiveGuessMissing, limit);
+      const base = queryDatabaseDirect(
+        db,
+        lang,
+        typedWord,
+        effectiveGuessMissing,
+        limit,
+        effectiveVowelOptional
+      );
       return writeCache(mergeUserWordsIntoSuggestions(lang, typedWord, base, limit));
     } catch {
       // fallback below

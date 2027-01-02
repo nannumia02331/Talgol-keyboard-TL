@@ -184,7 +184,7 @@ export const KeyboardSwipeSection: React.FC<KeyboardSwipeSectionProps> = ({
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
-        className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-indigo-50/90 to-white hover:bg-indigo-50 transition-colors"
+        className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2 text-left bg-gradient-to-r from-indigo-50/90 to-white hover:bg-indigo-50 transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -213,9 +213,9 @@ export const KeyboardSwipeSection: React.FC<KeyboardSwipeSectionProps> = ({
       </button>
 
       {isOpen && (
-        <div className="p-4 sm:p-6 border-t border-indigo-100 bg-white/75 space-y-4">
+        <div className="p-2 sm:p-3 border-t border-indigo-100 bg-white/75 space-y-2.5">
           {/* Enable Switch */}
-          <div className="rounded-xl bg-indigo-50/80 border border-indigo-200 p-3.5 space-y-3">
+          <div className="rounded-xl bg-indigo-50/80 border border-indigo-200 p-2.5 space-y-2.5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <span className="text-sm font-semibold text-indigo-950 block">
@@ -281,7 +281,7 @@ export const KeyboardSwipeSection: React.FC<KeyboardSwipeSectionProps> = ({
           </div>
 
           {/* Layout Selector */}
-          <div className="bg-sky-50/75 border border-sky-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="bg-sky-50/75 border border-sky-200 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <span className="text-xs font-bold text-sky-950">
               ১. কোন লেআউটের জন্য Keyboard Swipe সেট করবেন
             </span>
@@ -316,7 +316,7 @@ export const KeyboardSwipeSection: React.FC<KeyboardSwipeSectionProps> = ({
 
           {/* Gesture Settings (matching Key Swipe Activity) */}
           {activeLayout && (
-            <div className="bg-indigo-50/55 border border-indigo-200 rounded-xl p-4 space-y-3.5">
+            <div className="bg-indigo-50/55 border border-indigo-200 rounded-xl p-2.5 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-indigo-200/70">
                 <h3 className="text-sm font-bold text-indigo-950">
                   Gesture Settings
@@ -371,7 +371,7 @@ export const KeyboardSwipeSection: React.FC<KeyboardSwipeSectionProps> = ({
                     return (
                       <div
                         key={dir}
-                        className={`rounded-xl border p-3 space-y-2 ${cardClass}`}
+                        className={`rounded-xl border p-2 space-y-1.5 ${cardClass}`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className={`flex items-center gap-2 text-xs font-semibold ${titleClass}`}>
@@ -417,7 +417,7 @@ export const KeyboardSwipeSection: React.FC<KeyboardSwipeSectionProps> = ({
 
           {/* Active Keyboard Swipes Summary */}
           {bindings.length > 0 && (
-            <div className="bg-cyan-50/55 border border-cyan-200 rounded-xl p-4 space-y-2.5">
+            <div className="bg-cyan-50/55 border border-cyan-200 rounded-xl p-2.5 space-y-2">
               <div className="text-xs font-bold text-cyan-950">
                 Active Keyboard Swipes ({bindings.length})
               </div>

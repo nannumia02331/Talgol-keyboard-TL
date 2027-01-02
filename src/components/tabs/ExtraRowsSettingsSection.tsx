@@ -174,7 +174,7 @@ export const ExtraRowsSettingsSection: React.FC<ExtraRowsSettingsSectionProps> =
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
-        className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-emerald-50/90 to-white hover:bg-emerald-50 transition-colors"
+        className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-emerald-50/90 to-white hover:bg-emerald-50 transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -198,9 +198,9 @@ export const ExtraRowsSettingsSection: React.FC<ExtraRowsSettingsSectionProps> =
       </button>
 
       {isOpen && (
-        <div className="p-4 sm:p-6 border-t border-emerald-100 bg-white/75 space-y-5">
+        <div className="p-2 sm:p-3 border-t border-emerald-100 bg-white/75 space-y-2.5">
       {/* 1. Number Row Card */}
-      <div className="border border-slate-200 rounded-xl p-4 space-y-4 bg-white">
+      <div className="border border-slate-200 rounded-xl p-2.5 sm:p-3 space-y-3 bg-white">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
@@ -224,7 +224,7 @@ export const ExtraRowsSettingsSection: React.FC<ExtraRowsSettingsSectionProps> =
         </div>
 
         {/* Number Row Height Control */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-2 sm:p-2.5 space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-700">Number Row Height</span>
             <span className="font-mono-tabular font-bold text-teal-700">
@@ -296,7 +296,7 @@ export const ExtraRowsSettingsSection: React.FC<ExtraRowsSettingsSectionProps> =
         </div>
 
         {numberEditorOpen && (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-4">
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-2 sm:p-2.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-700">
                 যেকোনো কী সিলেক্ট করে এডিট করুন
@@ -333,7 +333,7 @@ export const ExtraRowsSettingsSection: React.FC<ExtraRowsSettingsSectionProps> =
             </div>
 
             {selectedNumKey && (
-              <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-3">
+              <div className="bg-white border border-slate-200 rounded-xl p-2 sm:p-2.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                   <span className="text-xs font-bold text-slate-900">
                     Editing Key: {selectedNumKey.label || selectedNumKey.singlePress}
@@ -500,7 +500,7 @@ export const ExtraRowsSettingsSection: React.FC<ExtraRowsSettingsSectionProps> =
       </div>
 
       {/* 2. Text Editing Tools Row Card */}
-      <div className="border border-slate-200 rounded-xl p-4 space-y-4 bg-white">
+      <div className="border border-slate-200 rounded-xl p-2.5 sm:p-3 space-y-3 bg-white">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
@@ -526,7 +526,7 @@ export const ExtraRowsSettingsSection: React.FC<ExtraRowsSettingsSectionProps> =
         </div>
 
         {/* Text Editing Tools Row Height Control */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-2 sm:p-2.5 space-y-1.5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-700">Text Editing Tools Row Height</span>
             <span className="font-mono-tabular font-bold text-teal-700">
@@ -578,7 +578,7 @@ export const ExtraRowsSettingsSection: React.FC<ExtraRowsSettingsSectionProps> =
         </div>
 
         {editingEditorOpen && (
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-4">
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-2 sm:p-2.5 space-y-2.5">
             {/* Active Tools Strip */}
             <div className="space-y-2">
               <div className="text-xs font-semibold text-slate-700">
@@ -612,7 +612,7 @@ export const ExtraRowsSettingsSection: React.FC<ExtraRowsSettingsSectionProps> =
 
             {/* Selected Tool Editor */}
             {selectedEditKey && (
-              <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-3">
+              <div className="bg-white border border-slate-200 rounded-xl p-2 sm:p-2.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                   <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                     {selectedEditKey.iconName && (

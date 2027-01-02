@@ -411,6 +411,16 @@ public final class WordSuggestionDbHelper {
     }
 
     public List<String> querySuggestions(String lang, String typedWord, boolean guessMissingLetters, int limit) {
+        return querySuggestions(lang, typedWord, guessMissingLetters, limit, guessMissingLetters);
+    }
+
+    public List<String> querySuggestions(
+            String lang,
+            String typedWord,
+            boolean guessMissingLetters,
+            int limit,
+            boolean vowelOptional
+    ) {
         SQLiteDatabase db = getDb(lang);
         if (db == null) return Collections.emptyList();
 
@@ -434,10 +444,12 @@ public final class WordSuggestionDbHelper {
         }
 
         boolean effectiveGuessMissing = guessMissingLetters;
+        boolean effectiveVowelOptional = isEnglish && vowelOptional;
         String q = isEnglish ? trimmed.toLowerCase(Locale.ROOT) : normalizeBengali(trimmed);
         int[] qChars = toCodePoints(q);
         if (qChars.length == 0) return Collections.emptyList();
         String qFirst = new String(Character.toChars(qChars[0]));
+        String qLast = new String(Character.toChars(qChars[qChars.length - 1]));
         String qNoHasant = isEnglish ? "" : stripBengaliHasantForMatch(q);
         String qSkel = isEnglish ? englishSkeleton(q) : bengaliSkeleton(q);
 
@@ -479,12 +491,20 @@ public final class WordSuggestionDbHelper {
             );
         }
 
-        if (effectiveGuessMissing && qChars.length >= 2) {
+        if ((effectiveGuessMissing || effectiveVowelOptional) && qChars.length >= 2) {
             if (qSkel.length() >= 2) {
                 queryIntoMap(
                         db,
-                        "SELECT word, word_lower, skeleton, freq FROM words WHERE skeleton >= ? AND skeleton < ? ORDER BY freq DESC, length(word_lower) ASC LIMIT 80",
+                        "SELECT word, word_lower, skeleton, freq FROM words WHERE skeleton >= ? AND skeleton < ? ORDER BY freq DESC, length(word_lower) ASC LIMIT 100",
                         new String[]{qSkel, qSkel + "\uffff"},
+                        candidates
+                );
+            }
+            if (isEnglish) {
+                queryIntoMap(
+                        db,
+                        "SELECT word, word_lower, skeleton, freq FROM words WHERE first_char = ? AND last_char = ? AND length(word_lower) >= ? ORDER BY freq DESC LIMIT 600",
+                        new String[]{qFirst, qLast, String.valueOf(qChars.length)},
                         candidates
                 );
             }
@@ -523,8 +543,35 @@ public final class WordSuggestionDbHelper {
             } else if (row.wordLower.startsWith(q)) {
                 double s = 2600.0 + row.freq - Math.max(0, wChars.length - qChars.length) * 8.0;
                 scored.add(new ScoredWord(row.word, s));
-            } else if (effectiveGuessMissing && qChars.length >= 2) {
+            } else if (effectiveVowelOptional && qSkel.length() >= 2 && row.skeleton.equals(qSkel)) {
+                scored.add(new ScoredWord(row.word, 2550.0 + row.freq * 0.65));
+            } else if ((effectiveGuessMissing || effectiveVowelOptional) && qChars.length >= 2) {
                 double s = scoreGuessMissing(qChars, wChars, qSkel, row.skeleton, row.freq, isEnglish);
+                if (s > 0 && effectiveVowelOptional && !effectiveGuessMissing) {
+                    boolean isVowelStripped = row.skeleton.equals(qSkel)
+                            || (qSkel.length() >= 3 && row.skeleton.startsWith(qSkel));
+                    if (!isVowelStripped) {
+                        int qi = 0;
+                        int wi = 0;
+                        boolean skippedCons = false;
+                        while (qi < qChars.length && wi < wChars.length) {
+                            if (qChars[qi] == wChars[wi]) {
+                                qi++;
+                                wi++;
+                            } else {
+                                char skipped = (char) wChars[wi];
+                                if (!isEnglishVowel(skipped) && !(wi > 0 && wChars[wi - 1] == skipped)) {
+                                    skippedCons = true;
+                                    break;
+                                }
+                                wi++;
+                            }
+                        }
+                        if (skippedCons || qi < qChars.length) {
+                            s = -1;
+                        }
+                    }
+                }
                 if (s > 0) {
                     scored.add(new ScoredWord(row.word, s));
                 } else if (qSkel.length() >= (isEnglish ? 3 : 2) && row.skeleton.equals(qSkel)) {

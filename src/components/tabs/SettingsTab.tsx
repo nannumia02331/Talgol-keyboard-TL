@@ -45,7 +45,7 @@ import { ShortcutsSettingsSection } from './ShortcutsSettingsSection';
 import { KeyboardGestureSection } from './KeyboardGestureSection';
 import { KeyboardSwipeSection } from './KeyboardSwipeSection';
 import { SuggestionBarOrderAndEmojiSection } from './SuggestionBarOrderAndEmojiSection';
-import { TransitionSettingsSection } from './TransitionSettingsSection';
+import { DefaultFontPickerList, DefaultThemePickerList } from './DefaultThemeFontPickers';
 import { ThematicLongPressActionPicker } from '../ui/ThematicLongPressActionPicker';
 import {
   isBengaliIndicatorLayout,
@@ -66,7 +66,6 @@ import {
   getHapticStrengthTierLabel,
   hapticStrengthToMs,
 } from '../../utils/typingPreferences';
-import { BUILT_IN_KEY_FONT_OPTIONS } from '../../utils/fontManager';
 
 interface SettingsTabProps {
   state: TalGolState;
@@ -336,9 +335,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     icon_style_default_layout: false,
     default_theme: false,
     default_font: false,
-    cat_suggestion_extra: true,
-    cat_key_action_feedback: true,
-    cat_smart_typing_shortcuts: true,
+    cat_suggestion_extra: false,
+    cat_key_action_feedback: false,
+    cat_smart_typing_shortcuts: false,
     more_options: false,
     reset_studio: false,
   });
@@ -468,13 +467,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const soundVolume = Math.max(0, Math.min(100, Math.round(sound.volume ?? 70)));
 
   return (
-    <div className="space-y-4 pb-12" data-testid="settings-tab-root">
+    <div className="space-y-2.5 pb-12" data-testid="settings-tab-root">
       {/* 1. IME Setup & Active Keyboard (Direct click opens IME setup wizard) */}
       <button
         type="button"
         data-testid="ime-setup-direct-card"
         onClick={onOpenIntroWizard}
-        className="w-full p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-teal-50/95 via-emerald-50/60 to-white hover:from-teal-100/80 border border-teal-200 shadow-xs flex items-center justify-between gap-3 text-left transition-all cursor-pointer active:scale-[0.995]"
+        className="w-full px-3 py-2.5 sm:px-3.5 sm:py-3 rounded-2xl bg-gradient-to-r from-teal-50/95 via-emerald-50/60 to-white hover:from-teal-100/80 border border-teal-200 shadow-xs flex items-center justify-between gap-2.5 text-left transition-all cursor-pointer active:scale-[0.995]"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -508,7 +507,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         <button
           type="button"
           onClick={() => toggleSection('icon_style_default_layout')}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-purple-50/90 to-white hover:bg-purple-50 transition-colors cursor-pointer"
+          className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-purple-50/90 to-white hover:bg-purple-50 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -536,7 +535,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </button>
 
         {openSections.icon_style_default_layout && (
-          <div className="p-4 sm:p-6 border-t border-purple-100 bg-white/75 space-y-3.5">
+          <div className="p-2 sm:p-3 border-t border-purple-100 bg-white/75 space-y-2.5">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {(
                 [
@@ -623,7 +622,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           type="button"
           data-testid="default-theme-toggle-btn"
           onClick={() => toggleSection('default_theme')}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-pink-50/90 via-rose-50/55 to-white hover:bg-pink-50 transition-colors cursor-pointer"
+          className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-pink-50/90 via-rose-50/55 to-white hover:bg-pink-50 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 to-rose-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -651,43 +650,16 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </button>
 
         {openSections.default_theme && (
-          <div className="p-4 sm:p-5 border-t border-pink-100 bg-white/80 space-y-2.5">
-            {state.layouts.map((lay) => {
-              const typeOpt = resolveLayoutTypeOption(lay);
-              const assignedThemeId = settings.layoutThemeMap?.[lay.id] ?? '';
-              return (
-                <div
-                  key={lay.id}
-                  data-testid={`default-theme-row-${lay.id}`}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-pink-200/75 bg-pink-50/40 px-3 py-2.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                      {lay.name}
-                    </div>
-                    {showSubtexts && (
-                      <div className="text-[11px] text-slate-500">
-                        {typeOpt.label} · {lay.languageTag === 'bn' ? 'বাংলা' : 'English'}
-                      </div>
-                    )}
-                  </div>
-                  <select
-                    aria-label={`${lay.name} default theme`}
-                    data-testid={`default-theme-select-${lay.id}`}
-                    value={assignedThemeId}
-                    onChange={(e) => handleSetLayoutDefaultTheme(lay.id, e.target.value)}
-                    className="w-full sm:w-56 px-2.5 py-1.5 rounded-xl border border-pink-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-pink-500"
-                  >
-                    <option value="">গ্লোবাল অ্যাক্টিভ থিম</option>
-                    {state.themes.map((theme) => (
-                      <option key={theme.id} value={theme.id}>
-                        {theme.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              );
-            })}
+          <div className="p-2 sm:p-3 border-t border-pink-100 bg-white/80">
+            <DefaultThemePickerList
+              layouts={state.layouts}
+              themes={state.themes}
+              activeThemeId={state.activeThemeId}
+              layoutThemeMap={settings.layoutThemeMap ?? {}}
+              customFonts={customFonts}
+              showSubtexts={showSubtexts}
+              onApplyTheme={handleSetLayoutDefaultTheme}
+            />
           </div>
         )}
       </div>
@@ -701,7 +673,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           type="button"
           data-testid="default-font-toggle-btn"
           onClick={() => toggleSection('default_font')}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-indigo-50/90 via-sky-50/55 to-white hover:bg-indigo-50 transition-colors cursor-pointer"
+          className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-indigo-50/90 via-sky-50/55 to-white hover:bg-indigo-50 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -729,53 +701,16 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </button>
 
         {openSections.default_font && (
-          <div className="p-4 sm:p-5 border-t border-indigo-100 bg-white/80 space-y-2.5">
-            {state.layouts.map((lay) => {
-              const typeOpt = resolveLayoutTypeOption(lay);
-              const currentValue = lay.customFontId
-                ? `custom:${lay.customFontId}`
-                : lay.fontFamily ?? '';
-              return (
-                <div
-                  key={lay.id}
-                  data-testid={`default-font-row-${lay.id}`}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-indigo-200/75 bg-indigo-50/40 px-3 py-2.5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                      {lay.name}
-                    </div>
-                    {showSubtexts && (
-                      <div className="text-[11px] text-slate-500">
-                        {typeOpt.label} · {lay.languageTag === 'bn' ? 'বাংলা' : 'English'}
-                      </div>
-                    )}
-                  </div>
-                  <select
-                    aria-label={`${lay.name} default font`}
-                    data-testid={`default-font-select-${lay.id}`}
-                    value={currentValue}
-                    onChange={(e) => handleSetLayoutDefaultFont(lay.id, e.target.value)}
-                    className="w-full sm:w-56 px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
-                  >
-                    {BUILT_IN_KEY_FONT_OPTIONS.map((opt) => (
-                      <option key={opt.label} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                    {customFonts.length > 0 && (
-                      <optgroup label="Custom Fonts">
-                        {customFonts.map((cf) => (
-                          <option key={cf.id} value={`custom:${cf.id}`}>
-                            {cf.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
-                </div>
-              );
-            })}
+          <div className="p-2 sm:p-3 border-t border-indigo-100 bg-white/80">
+            <DefaultFontPickerList
+              layouts={state.layouts}
+              themes={state.themes}
+              activeThemeId={state.activeThemeId}
+              layoutThemeMap={settings.layoutThemeMap ?? {}}
+              customFonts={customFonts}
+              showSubtexts={showSubtexts}
+              onApplyFont={handleSetLayoutDefaultFont}
+            />
           </div>
         )}
       </div>
@@ -783,7 +718,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       {/* 5. Option Subtext ON/OFF Toggle */}
       <div
         data-testid="option-subtext-toggle-card"
-        className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 via-white to-sky-50/60 px-4 py-3.5 shadow-xs flex items-center justify-between gap-3.5"
+        className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 via-white to-sky-50/60 px-3 py-2.5 shadow-xs flex items-center justify-between gap-2.5"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-cyan-600 text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -817,7 +752,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         <button
           type="button"
           onClick={() => toggleSection('cat_suggestion_extra')}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-cyan-50/90 via-sky-50/60 to-white hover:from-cyan-100/70 transition-colors cursor-pointer"
+          className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-cyan-50/90 via-sky-50/60 to-white hover:from-cyan-100/70 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -845,7 +780,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </button>
 
         {openSections.cat_suggestion_extra && (
-          <div className="p-4 sm:p-5 border-t border-cyan-100 bg-white/80 space-y-3">
+          <div className="p-2 sm:p-3 border-t border-cyan-100 bg-white/80 space-y-2">
             <div className="divide-y divide-slate-100">
               <SettingToggleRow
                 iconClass="bg-gradient-to-br from-cyan-500 to-blue-600"
@@ -933,7 +868,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         <button
           type="button"
           onClick={() => toggleSection('cat_key_action_feedback')}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-sky-50/90 via-indigo-50/55 to-white hover:from-sky-100/70 transition-colors cursor-pointer"
+          className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-sky-50/90 via-indigo-50/55 to-white hover:from-sky-100/70 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -961,7 +896,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </button>
 
         {openSections.cat_key_action_feedback && (
-          <div className="p-4 sm:p-5 border-t border-sky-100 bg-white/80 divide-y divide-slate-100">
+          <div className="p-2 sm:p-3 border-t border-sky-100 bg-white/80 divide-y divide-slate-100">
             {/* Ultra Backspace */}
             <div className="py-1">
               <SettingToggleRow
@@ -977,7 +912,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               />
               {Boolean(ruleSettings.ultraBackspace) && (
                 <div
-                  className="mb-2.5 rounded-xl border border-teal-200 bg-teal-50/70 p-3 space-y-1.5"
+                  className="mb-2 rounded-xl border border-teal-200 bg-teal-50/70 p-2 sm:p-2.5 space-y-1.5"
                   data-testid="ultra-backspace-speed-control"
                 >
                   <div className="flex items-center justify-between text-xs">
@@ -1441,7 +1376,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               />
               {settings.hapticFeedback && (
                 <div
-                  className="mb-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 space-y-1.5"
+                  className="mb-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-2 sm:p-2.5 space-y-1.5"
                   data-testid="haptic-strength-control"
                 >
                   <div className="flex items-center justify-between text-xs">
@@ -1496,7 +1431,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 onChange={(v) => updateSound({ enabled: v })}
               />
               <div
-                className={`mb-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5 transition-opacity ${
+                className={`mb-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-2 sm:p-2.5 space-y-1.5 transition-opacity ${
                   soundEnabled ? 'opacity-100' : 'opacity-55'
                 }`}
               >
@@ -1563,7 +1498,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         <button
           type="button"
           onClick={() => toggleSection('cat_smart_typing_shortcuts')}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-teal-50/90 via-emerald-50/55 to-white hover:from-teal-100/70 transition-colors cursor-pointer"
+          className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-teal-50/90 via-emerald-50/55 to-white hover:from-teal-100/70 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -1591,9 +1526,9 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </button>
 
         {openSections.cat_smart_typing_shortcuts && (
-          <div className="p-4 sm:p-5 border-t border-teal-100 bg-white/80 space-y-3">
+          <div className="p-2 sm:p-3 border-t border-teal-100 bg-white/80 space-y-2">
             {/* 1. Keyboard Swipe Activity & 2. Key Swipe Activity */}
-            <div className="space-y-3">
+            <div className="space-y-2">
               <KeyboardSwipeSection
                 state={state}
                 onUpdateState={onUpdateState}
@@ -1759,12 +1694,16 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         )}
       </div>
 
-      {/* Additional existing options (kept neatly accessible) */}
-      <div className="bg-slate-50/75 border border-slate-200 rounded-2xl shadow-xs overflow-hidden transition-all">
+      {/* Floating & Guess letters */}
+      <div
+        data-testid="floating-guess-letters-section"
+        className="bg-slate-50/75 border border-slate-200 rounded-2xl shadow-xs overflow-hidden transition-all"
+      >
         <button
           type="button"
+          data-testid="floating-guess-letters-toggle-btn"
           onClick={() => toggleSection('more_options')}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-slate-50 to-white hover:bg-slate-100/70 transition-colors cursor-pointer"
+          className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-slate-50 to-white hover:bg-slate-100/70 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-600 to-slate-800 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -1772,11 +1711,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                Additional options
+                Floating &amp; Guess letters
               </h2>
               {showSubtexts && (
                 <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                  ভয়েস ভাষা, ওয়ান-হ্যান্ডেড, ফ্লোটিং মোড, ইমোজি ফন্ট ও ট্রানজিশন সেটিংস
+                  ভয়েস ভাষা, ওয়ান-হ্যান্ডেড, ফ্লোটিং মোড, Vowel optional, Guess missing letters ও ইমোজি ফন্ট
                 </p>
               )}
             </div>
@@ -1792,7 +1731,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </button>
 
         {openSections.more_options && (
-          <div className="p-4 sm:p-5 border-t border-slate-200/80 bg-white/85 space-y-3">
+          <div className="p-2 sm:p-3 border-t border-slate-200/80 bg-white/85 space-y-2.5">
             <div className="divide-y divide-slate-100">
               <div className="py-3 flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -1861,16 +1800,45 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 onChange={(v) => updateSettings({ floatingMode: v })}
               />
 
-              <SettingToggleRow
-                iconClass="bg-gradient-to-br from-blue-500 to-indigo-600"
-                toggleActiveClass="bg-blue-600"
-                icon={<Sparkles className="w-4.5 h-4.5" />}
-                title="Guess Missing Letters (English)"
-                subtext="ইংরেজি বানানে অক্ষর বাদ পড়লে সঠিক শব্দ অনুমান করে সাজেশন দেখাবে"
-                showSubtexts={showSubtexts}
-                checked={settings.guessMissingLetters !== false}
-                onChange={(v) => updateSettings({ guessMissingLetters: v })}
-              />
+              <div className="py-2">
+                <div className="rounded-xl border border-slate-700/90 bg-slate-900 text-slate-100 divide-y divide-slate-700/90 overflow-hidden shadow-xs">
+                  <label className="flex items-center justify-between gap-3 px-3 py-3 cursor-pointer hover:bg-slate-800/70 transition-colors">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-bold text-white leading-snug">
+                        Vowel optional
+                      </div>
+                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Beta feature (Do not enable unless you know what you are doing): Predict words without typing some of its vowels. e.g. fbls &rarr; fabulous, intrntnlatn &rarr; internationalization, msspn &rarr; Mississippian
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      data-testid="setting-checkbox-vowel-optional"
+                      checked={settings.vowelOptional !== false}
+                      onChange={(e) => updateSettings({ vowelOptional: e.target.checked })}
+                      className="w-5 h-5 rounded accent-blue-500 shrink-0 cursor-pointer"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between gap-3 px-3 py-3 cursor-pointer hover:bg-slate-800/70 transition-colors">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-bold text-white leading-snug">
+                        Guess missing letters (beta)
+                      </div>
+                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                        e.g. nsary &rarr; necessary, ncary &rarr; necessary, Thks &rarr; Thanks, bhday &rarr; birthday, btday &rarr; birthday, internatzation &rarr; internationalization
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      data-testid="setting-checkbox-guess-missing-letters"
+                      checked={settings.guessMissingLetters !== false}
+                      onChange={(e) => updateSettings({ guessMissingLetters: e.target.checked })}
+                      className="w-5 h-5 rounded accent-blue-500 shrink-0 cursor-pointer"
+                    />
+                  </label>
+                </div>
+              </div>
 
               <SettingToggleRow
                 iconClass="bg-gradient-to-br from-emerald-500 to-teal-600"
@@ -1907,16 +1875,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               />
             </div>
 
-            <div className="space-y-3 pt-1">
+            <div className="space-y-2 pt-1">
               <SuggestionBarOrderAndEmojiSection
                 state={state}
                 onUpdateState={onUpdateState}
                 onlyPart="emoji"
-                showSubtexts={showSubtexts}
-              />
-              <TransitionSettingsSection
-                state={state}
-                onUpdateState={onUpdateState}
                 showSubtexts={showSubtexts}
               />
             </div>
@@ -1932,7 +1895,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         <button
           type="button"
           onClick={() => toggleSection('reset_studio')}
-          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-rose-50/90 to-white hover:bg-rose-50 transition-colors cursor-pointer"
+          className="w-full px-2.5 py-2.5 sm:px-3.5 sm:py-3 flex items-center justify-between gap-2.5 text-left bg-gradient-to-r from-rose-50/90 to-white hover:bg-rose-50 transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -1958,7 +1921,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </button>
 
         {openSections.reset_studio && (
-          <div className="p-4 sm:p-6 border-t border-rose-100 bg-white/75 flex items-center justify-between gap-4">
+          <div className="p-2.5 sm:p-3.5 border-t border-rose-100 bg-white/75 flex items-center justify-between gap-3">
             <span className="text-xs font-medium text-slate-700">
               Restore default layouts, rules, themes &amp; sound settings
             </span>

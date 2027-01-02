@@ -284,3 +284,37 @@ test('Real SQLite databases guess missing hasant, vowels, consonants, and respec
     enDb.close();
   }
 });
+
+test('Rebuilt English.db includes last_char index and resolves all Vowel optional & Guess missing letters examples', async () => {
+  const { queryDatabaseDirect } = await import('./wordSuggestionEngine');
+  const SQL = await initSqlJs();
+  const enDb = new SQL.Database(new Uint8Array(fs.readFileSync(path.join('public', 'db', 'English.db'))));
+  try {
+    const colInfo = enDb.exec('PRAGMA table_info(words)');
+    const colNames = (colInfo[0]?.values ?? []).map((row) => String(row[1]));
+    assert.ok(colNames.includes('last_char'), `Expected last_char column in English.db, got ${JSON.stringify(colNames)}`);
+
+    const cases: Array<[string, string, boolean, boolean]> = [
+      ['fbls', 'fabulous', true, true],
+      ['intrntnlatn', 'internationalization', true, true],
+      ['msspn', 'Mississippian', true, true],
+      ['nsary', 'necessary', true, true],
+      ['ncary', 'necessary', true, true],
+      ['Thks', 'Thanks', true, true],
+      ['bhday', 'birthday', true, true],
+      ['btday', 'birthday', true, true],
+      ['internatzation', 'internationalization', true, true],
+    ];
+    for (const [typed, expected, guessMissing, vowelOpt] of cases) {
+      const results = queryDatabaseDirect(enDb, 'en', typed, guessMissing, 8, vowelOpt);
+      assert.equal(
+        results[0]?.toLowerCase(),
+        expected.toLowerCase(),
+        `Expected #1 for "${typed}" to be "${expected}", got ${JSON.stringify(results)}`
+      );
+    }
+  } finally {
+    enDb.close();
+  }
+});
+
